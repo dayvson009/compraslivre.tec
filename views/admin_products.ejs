@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <title>Painel Administrativo - ComprasLivre.tec</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
@@ -34,7 +35,8 @@
                 <a href="/admin/categorias" class="text-sm font-bold text-slate-500 hover:text-tech-blue transition"><i class="fas fa-tags mr-1"></i> Categorias</a>
                 <a href="/admin/configuracao" class="text-sm font-bold text-slate-500 hover:text-tech-blue transition"><i class="fas fa-cog mr-1"></i> Configurações</a>
                 <% if (typeof userRole !== 'undefined' && userRole === 'admin') { %>
-                    <a href="/admin/lojas" class="text-sm font-bold text-slate-500 hover:text-tech-blue transition"><i class="fas fa-store mr-1"></i> Lojas & Subadmins</a>
+                    <a href="/admin/clientes" class="text-sm font-bold text-slate-500 hover:text-tech-blue transition"><i class="fas fa-users mr-1"></i> Clientes</a>
+                    <a href="/admin/saques" class="text-sm font-bold text-slate-500 hover:text-tech-blue transition"><i class="fas fa-hand-holding-usd mr-1"></i> Saques</a>
                     <a href="/admin/tracking" class="text-sm font-bold text-slate-500 hover:text-tech-blue transition"><i class="fas fa-chart-line mr-1"></i> Dashboard Tracking</a>
                 <% } %>
             </nav>

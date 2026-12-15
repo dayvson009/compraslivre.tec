@@ -25,9 +25,9 @@ const storage = multer.diskStorage({
 });
 const upload = multer({ storage: storage });
 
-// Função auxiliar para deletar arquivos locais
+// Função auxiliar para deletar arquivos locais enviados pelo admin (apenas em /images/produtos/)
 function deleteLocalFile(filePath) {
-	if (filePath && filePath.startsWith('/images/')) {
+	if (filePath && filePath.startsWith('/images/produtos/')) {
 		const relativePath = filePath.replace(/^\/images\//, '');
 		const absolutePath = path.join(__dirname, 'public', 'images', relativePath);
 		if (fs.existsSync(absolutePath)) {
@@ -143,6 +143,16 @@ async function getAllCategories() {
 	return rows;
 }
 
+async function getAllBanners() {
+	const { rows } = await pool.query('SELECT * FROM banners ORDER BY sort_order ASC, id ASC');
+	return rows;
+}
+
+async function getActiveBanners() {
+	const { rows } = await pool.query('SELECT * FROM banners WHERE active = TRUE ORDER BY sort_order ASC, id ASC');
+	return rows;
+}
+
 async function getNextProductId() {
 	const { rows } = await pool.query('SELECT id FROM products ORDER BY id DESC LIMIT 1');
 	if (rows.length === 0) return 'MLB2026030301';
@@ -176,9 +186,16 @@ app.use(session({
 	cookie: { maxAge: 24 * 60 * 60 * 1000 } // 24 horas
 }));
 
-// Middleware de identificação do Tenant/Loja
+// Injeta o cliente logado (área do cliente) em todas as views
+app.use((req, res, next) => {
+	res.locals.clientSession = (req.session && req.session.client) ? req.session.client : null;
+	res.locals.formatBRL = formatBRL;
+	next();
+});
+
+// Middleware de identificação do Tenant/Loja (cliente indicador)
 app.use(async (req, res, next) => {
-	if (req.path.startsWith('/images') || req.path.startsWith('/js') || req.path.startsWith('/css')) {
+	if (req.path.startsWith('/images') || req.path.startsWith('/js') || req.path.startsWith('/css') || req.path === '/favicon.svg') {
 		return next();
 	}
 	try {
@@ -186,11 +203,20 @@ app.use(async (req, res, next) => {
 		let slug = host.split('.')[0];
 		const devSlugs = ['localhost', 'seusprogramas', '127', '0'];
 		const isDev = devSlugs.some(ds => slug.toLowerCase().includes(ds));
-		if (isDev || req.query.loja) {
-			slug = req.query.loja || 'compraslivre';
+
+		if (req.query && req.query.loja) {
+			slug = String(req.query.loja).trim();
+			if (req.session) req.session.referralStoreSlug = slug.toLowerCase();
+		} else if (isDev) {
+			slug = (req.session && req.session.referralStoreSlug) ? req.session.referralStoreSlug : 'compraslivre';
 		}
+
 		const { rows } = await pool.query('SELECT * FROM stores WHERE slug = $1', [slug.toLowerCase()]);
 		let store = rows[0];
+		if (!store && req.session && req.session.referralStoreSlug) {
+			const { rows: refRows } = await pool.query('SELECT * FROM stores WHERE slug = $1', [req.session.referralStoreSlug]);
+			store = refRows[0];
+		}
 		if (!store) {
 			const { rows: defaultRows } = await pool.query('SELECT * FROM stores WHERE slug = $1', ['compraslivre']);
 			store = defaultRows[0];
@@ -252,6 +278,99 @@ function requireGlobalAdmin(req, res, next) {
 		return next();
 	}
 	return res.status(403).send('Acesso restrito ao administrador global.');
+}
+
+// Middleware de autenticação da área do cliente (afiliado)
+function requireClient(req, res, next) {
+	if (req.session && req.session.client && req.session.client.slug) {
+		return next();
+	}
+	return res.redirect('/cliente/login');
+}
+
+// Senhas dos clientes: hash com scrypt (sem dependência externa)
+function hashPassword(password) {
+	const salt = crypto.randomBytes(16).toString('hex');
+	const hash = crypto.scryptSync(String(password), salt, 64).toString('hex');
+	return `scrypt$${salt}$${hash}`;
+}
+
+function verifyPassword(password, stored) {
+	if (!stored) return false;
+	const value = String(stored);
+	const parts = value.split('$');
+	if (parts.length !== 3 || parts[0] !== 'scrypt') {
+		// Compatibilidade com senhas antigas em texto puro
+		return String(password) === value;
+	}
+	try {
+		const [, salt, hash] = parts;
+		const computed = crypto.scryptSync(String(password), salt, 64).toString('hex');
+		const a = Buffer.from(computed, 'hex');
+		const b = Buffer.from(hash, 'hex');
+		if (a.length !== b.length) return false;
+		return crypto.timingSafeEqual(a, b);
+	} catch (e) {
+		return false;
+	}
+}
+
+// Notificação de vendas no Telegram (bot do dono)
+async function sendTelegramMessage(text) {
+	const token = process.env.TELEGRAM_BOT_TOKEN;
+	const chatId = process.env.TELEGRAM_CHAT_ID;
+	if (!token || !chatId) return false;
+	try {
+		const resp = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({
+				chat_id: chatId,
+				text,
+				parse_mode: 'HTML',
+				disable_web_page_preview: true
+			})
+		});
+		if (!resp.ok) {
+			const body = await resp.text().catch(() => '');
+			console.error('Telegram respondeu com erro:', resp.status, body);
+			return false;
+		}
+		return true;
+	} catch (err) {
+		console.error('Erro ao enviar mensagem no Telegram:', err.message || err);
+		return false;
+	}
+}
+
+function formatBRL(cents) {
+	return (Number(cents || 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+function escapeTelegram(value) {
+	return String(value == null ? '' : value)
+		.replace(/&/g, '&amp;')
+		.replace(/</g, '&lt;')
+		.replace(/>/g, '&gt;');
+}
+
+// Base do link de indicação de um cliente (subdomínio do slug)
+function getReferralUrl(req, slug) {
+	const publicBase = getPublicBase(req);
+	const envBase = String(process.env.BASE_URL_PUBLICA || '').trim().replace(/\/+$/, '');
+	const base = publicBase || envBase;
+	if (!base) {
+		const host = (req && req.get) ? String(req.get('host') || '').trim() : '';
+		return host ? `${req.protocol || 'http'}://${host}/?loja=${encodeURIComponent(slug)}` : `/?loja=${encodeURIComponent(slug)}`;
+	}
+	try {
+		const u = new URL(base);
+		const parts = u.hostname.split('.');
+		const root = parts.length > 2 ? parts.slice(1).join('.') : u.hostname;
+		return `${u.protocol}//${slug}.${root}`;
+	} catch (e) {
+		return `${base}/?loja=${encodeURIComponent(slug)}`;
+	}
 }
 
 // DB Postgres
@@ -384,6 +503,60 @@ async function initSchema() {
 	await pool.query(`ALTER TABLE stores ADD COLUMN IF NOT EXISTS banner_timer_hours INTEGER DEFAULT 8;`);
 	await pool.query(`ALTER TABLE stores ADD COLUMN IF NOT EXISTS mp_public_key TEXT;`);
 
+	// Clientes (antigas lojas) — login, comissão e dados de recebimento
+	await pool.query(`ALTER TABLE stores ADD COLUMN IF NOT EXISTS email TEXT;`);
+	await pool.query(`ALTER TABLE stores ADD COLUMN IF NOT EXISTS password_hash TEXT;`);
+	await pool.query(`ALTER TABLE stores ADD COLUMN IF NOT EXISTS commission_rate NUMERIC DEFAULT 20;`);
+	await pool.query(`ALTER TABLE stores ADD COLUMN IF NOT EXISTS phone TEXT;`);
+	await pool.query(`ALTER TABLE stores ADD COLUMN IF NOT EXISTS pix_key TEXT;`);
+	await pool.query(`ALTER TABLE stores ADD COLUMN IF NOT EXISTS active BOOLEAN DEFAULT TRUE;`);
+	await pool.query(`ALTER TABLE stores ADD COLUMN IF NOT EXISTS balance_cents INTEGER DEFAULT 0;`);
+	await pool.query(`ALTER TABLE stores ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;`);
+	await pool.query(`CREATE INDEX IF NOT EXISTS idx_stores_email ON stores (LOWER(email));`);
+
+	// Comissões geradas por vendas atribuídas a cada cliente
+	await pool.query(`
+		CREATE TABLE IF NOT EXISTS client_commissions (
+			id SERIAL PRIMARY KEY,
+			store_slug TEXT NOT NULL,
+			payment_id TEXT UNIQUE,
+			sale_cents INTEGER NOT NULL DEFAULT 0,
+			rate NUMERIC NOT NULL DEFAULT 20,
+			commission_cents INTEGER NOT NULL DEFAULT 0,
+			description TEXT,
+			created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+		);
+	`);
+	await pool.query(`CREATE INDEX IF NOT EXISTS idx_client_commissions_slug ON client_commissions (store_slug, created_at DESC);`);
+
+	// Solicitações de saque dos clientes
+	await pool.query(`
+		CREATE TABLE IF NOT EXISTS client_withdrawals (
+			id SERIAL PRIMARY KEY,
+			store_slug TEXT NOT NULL,
+			amount_cents INTEGER NOT NULL,
+			pix_key TEXT,
+			status TEXT NOT NULL DEFAULT 'pending', -- pending, approved, paid, rejected
+			admin_note TEXT,
+			requested_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+			processed_at TIMESTAMP
+		);
+	`);
+	await pool.query(`CREATE INDEX IF NOT EXISTS idx_client_withdrawals_slug ON client_withdrawals (store_slug, requested_at DESC);`);
+	await pool.query(`CREATE INDEX IF NOT EXISTS idx_client_withdrawals_status ON client_withdrawals (status, requested_at DESC);`);
+
+	// Favoritos dos clientes
+	await pool.query(`
+		CREATE TABLE IF NOT EXISTS client_favorites (
+			id SERIAL PRIMARY KEY,
+			store_slug TEXT NOT NULL,
+			product_id TEXT NOT NULL,
+			created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+			UNIQUE(store_slug, product_id)
+		);
+	`);
+	await pool.query(`CREATE INDEX IF NOT EXISTS idx_client_favorites_slug ON client_favorites (store_slug);`);
+
 	// 5. Tabela de logs de tracking dos clientes
 	await pool.query(`
 		CREATE TABLE IF NOT EXISTS customer_logs (
@@ -406,6 +579,22 @@ async function initSchema() {
 	await pool.query(`ALTER TABLE payments ADD COLUMN IF NOT EXISTS discount_cents INTEGER DEFAULT 0;`);
 	await pool.query(`ALTER TABLE payments ADD COLUMN IF NOT EXISTS customer_name TEXT;`);
 	await pool.query(`ALTER TABLE payments ADD COLUMN IF NOT EXISTS preference_id TEXT;`);
+
+	// 5.5 Tabela de Banners rotativos da home (somente imagens + ordem)
+	await pool.query(`
+		CREATE TABLE IF NOT EXISTS banners (
+			id SERIAL PRIMARY KEY,
+			image_url TEXT NOT NULL,
+			link_url TEXT,
+			sort_order INTEGER NOT NULL DEFAULT 0,
+			active BOOLEAN DEFAULT TRUE,
+			created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+		);
+	`);
+	await pool.query(`CREATE INDEX IF NOT EXISTS idx_banners_order ON banners (sort_order ASC, id ASC);`);
+
+	// CPF opcional na tabela de clientes
+	await pool.query(`ALTER TABLE stores ADD COLUMN IF NOT EXISTS cpf TEXT;`);
 
 
 	// --- SEED DE DADOS INICIAIS ---
@@ -502,11 +691,21 @@ async function initSchema() {
 			console.error('Falha ao migrar products.json para Postgres:', e);
 		}
 	}
+
+	// --- CLIENTES: migração das antigas lojas para clientes ---
+	// Herda o e-mail do subadmin vinculado (quando existir) e define a senha inicial padrão.
+	await pool.query(`
+		UPDATE stores s SET email = COALESCE(
+			NULLIF(s.email, ''),
+			(SELECT u.email FROM users u WHERE u.store_slug = s.slug ORDER BY u.id ASC LIMIT 1),
+			s.slug || '@compraslivre.tec'
+		) WHERE s.email IS NULL OR s.email = '';
+	`);
+	await pool.query(`UPDATE stores SET commission_rate = 20 WHERE commission_rate IS NULL;`);
+	await pool.query(`UPDATE stores SET active = TRUE WHERE active IS NULL;`);
+	const defaultClientHash = hashPassword('Mudar@123');
+	await pool.query(`UPDATE stores SET password_hash = $1 WHERE password_hash IS NULL OR password_hash = ''`, [defaultClientHash]);
 }
-initSchema().catch(err => {
-	console.error('Erro ao inicializar schema Postgres:', err);
-	process.exit(1);
-});
 
 // Função para enviar e-mail de entrega através do Resend
 async function sendPurchaseEmail(email, purchasedProducts, store) {
@@ -575,10 +774,91 @@ async function sendPurchaseEmail(email, purchasedProducts, store) {
 	}
 }
 
+// Credita a comissão do cliente (antiga loja) quando uma venda é aprovada.
+// Idempotente por payment_id: webhook/poller podem chamar mais de uma vez.
+async function creditClientCommission(paymentId, payment) {
+	try {
+		const slug = payment && payment.store_slug;
+		if (!slug) return null;
+
+		const { rows } = await pool.query(
+			'SELECT slug, name, email, commission_rate FROM stores WHERE slug = $1',
+			[slug]
+		);
+		if (rows.length === 0) return null;
+
+		const store = rows[0];
+		const rate = Number(store.commission_rate);
+		if (!rate || rate <= 0) return null;
+
+		let saleCents = Number(payment.amount) || 0;
+		if ((payment.payment_method || '') === 'pix') {
+			saleCents -= Number(payment.discount_cents) || 0;
+		}
+		if (saleCents < 0) saleCents = 0;
+
+		const commissionCents = Math.round(saleCents * rate / 100);
+
+		const { rows: inserted } = await pool.query(
+			`INSERT INTO client_commissions (store_slug, payment_id, sale_cents, rate, commission_cents, description)
+			 VALUES ($1, $2, $3, $4, $5, $6)
+			 ON CONFLICT (payment_id) DO NOTHING
+			 RETURNING *`,
+			[slug, paymentId, saleCents, rate, commissionCents, payment.product_name || payment.description || null]
+		);
+
+		// Já existia: não soma novamente
+		if (inserted.length === 0) return null;
+
+		await pool.query(
+			`UPDATE stores SET balance_cents = COALESCE(balance_cents, 0) + $1, updated_at = CURRENT_TIMESTAMP WHERE slug = $2`,
+			[commissionCents, slug]
+		);
+
+		return { store, rate, saleCents, commissionCents };
+	} catch (err) {
+		console.error('Erro ao creditar comissão do cliente:', err.message || err);
+		return null;
+	}
+}
+
+async function notifySaleTelegram(payment, commissionInfo) {
+	try {
+		let saleCents = Number(payment.amount) || 0;
+		if ((payment.payment_method || '') === 'pix') {
+			saleCents -= Number(payment.discount_cents) || 0;
+		}
+		if (saleCents < 0) saleCents = 0;
+
+		const methodLabel = (payment.payment_method || '') === 'pix' ? 'Pix' : 'Cartão';
+		const clientLabel = commissionInfo
+			? commissionInfo.store.name
+			: (payment.store_slug || 'Loja principal');
+
+		const lines = [
+			'💰 <b>Nova venda aprovada!</b>',
+			'',
+			`📦 Produto: ${escapeTelegram(payment.product_name || payment.description || 'Produto')}`,
+			`💵 Valor: ${formatBRL(saleCents)}`,
+			`🏪 Cliente: ${escapeTelegram(clientLabel)}`,
+			`💳 Pagamento: ${methodLabel}`,
+			`👤 Comprador: ${escapeTelegram(payment.email || 'não informado')}`
+		];
+
+		if (commissionInfo) {
+			lines.push(`🤝 Comissão (${commissionInfo.rate}%): ${formatBRL(commissionInfo.commissionCents)}`);
+		}
+
+		await sendTelegramMessage(lines.join('\n'));
+	} catch (err) {
+		console.error('Erro ao notificar venda no Telegram:', err.message || err);
+	}
+}
+
 // Helper para processar aprovação de pagamento e enviar para Google Forms e Resend
 async function handlePaymentApproved(paymentId) {
 	try {
-		const { rows: checkRows } = await pool.query(`SELECT status, email, whatsapp, product_name, product_id, description, store_slug, ip_address, device FROM payments WHERE payment_id=$1`, [paymentId]);
+		const { rows: checkRows } = await pool.query(`SELECT status, email, whatsapp, product_name, product_id, description, store_slug, ip_address, device, amount, payment_method, discount_cents FROM payments WHERE payment_id=$1`, [paymentId]);
 
 		if (checkRows.length > 0 && checkRows[0].status !== 'paid') {
 			await pool.query(
@@ -601,6 +881,10 @@ async function handlePaymentApproved(paymentId) {
 				 VALUES ($1, $2, 'paid', $3, $4, $5, $6)`,
 				[productEnvio, storeSlugEnvio, emailEnvio || null, whatsappEnvio || null, ipEnvio || null, deviceEnvio || null]
 			).catch(e => console.error('Erro ao registrar log de compra concluida:', e));
+
+			// Comissão do cliente responsável pela venda + notificação no Telegram
+			const commissionInfo = await creditClientCommission(paymentId, checkRows[0]);
+			await notifySaleTelegram(checkRows[0], commissionInfo);
 
 			// Disparar requisição para Google Forms
 
@@ -691,14 +975,8 @@ function startPendingPoller() {
 				}
 
 				try {
-					let token = process.env.MP_ACCESS_TOKEN;
-					if (r.store_slug) {
-						const { rows: storeRows } = await pool.query('SELECT mp_access_token FROM stores WHERE slug = $1', [r.store_slug]);
-						if (storeRows.length > 0) {
-							token = storeRows[0].mp_access_token;
-						}
-					}
-					const paymentClient = getPaymentInstance(token);
+					// Todos os recebimentos vão para o token do dono da plataforma
+					const paymentClient = getPaymentInstance(process.env.MP_ACCESS_TOKEN);
 					const details = await withTimeout(
 						paymentClient.get({ id: pid }),
 						Number(process.env.MP_GET_TIMEOUT_MS || 10000),
@@ -827,8 +1105,11 @@ app.get('/config', (req, res) => {
 // Home - vitrine da loja
 app.get('/', async (req, res) => {
 	try {
-		const activeProducts = await getActiveProducts();
-		const categories = await getAllCategories();
+		const [activeProducts, categories, banners] = await Promise.all([
+			getActiveProducts(),
+			getAllCategories(),
+			getActiveBanners()
+		]);
 
 		// Contagem de produtos ativos por categoria (para os cards de categoria)
 		const countByCategory = activeProducts.reduce((acc, p) => {
@@ -849,7 +1130,8 @@ app.get('/', async (req, res) => {
 		res.render('home', {
 			products: activeProducts,
 			categories: categoriesWithCount,
-			deals
+			deals,
+			banners
 		});
 	} catch (e) {
 		console.error('Erro ao carregar a home:', e);
@@ -963,110 +1245,623 @@ app.get('/admin/logout', (req, res) => {
 	res.redirect('/admin/login');
 });
 
-// Admin - Gerenciamento de Lojas (Tenants) e Subadmins (Apenas Administrador Global)
-app.get('/admin/lojas', requireAuth, requireGlobalAdmin, async (req, res) => {
+// ============================================================
+// CLIENTES (antigas lojas) — administração, comissões e saques
+// ============================================================
+
+async function getClientSummary(slug) {
+	const [commissionRes, withdrawalRes, salesRes, favoritesRes] = await Promise.all([
+		pool.query(
+			`SELECT COALESCE(SUM(commission_cents), 0)::bigint AS total, COUNT(*)::int AS count
+			 FROM client_commissions WHERE store_slug = $1`,
+			[slug]
+		),
+		pool.query(
+			`SELECT COALESCE(SUM(amount_cents), 0)::bigint AS reserved,
+			        COALESCE(SUM(CASE WHEN status = 'paid' THEN amount_cents ELSE 0 END), 0)::bigint AS paid,
+			        COUNT(*) FILTER (WHERE status = 'pending')::int AS pending_count
+			 FROM client_withdrawals
+			 WHERE store_slug = $1 AND status IN ('pending', 'approved', 'paid')`,
+			[slug]
+		),
+		pool.query(
+			`SELECT COUNT(*) FILTER (WHERE status = 'paid')::int AS paid_count,
+			        COALESCE(SUM(CASE WHEN status = 'paid' THEN amount ELSE 0 END), 0)::bigint AS revenue
+			 FROM payments WHERE store_slug = $1`,
+			[slug]
+		),
+		pool.query(`SELECT COUNT(*)::int AS count FROM client_favorites WHERE store_slug = $1`, [slug])
+	]);
+
+	const totalCommission = Number(commissionRes.rows[0].total) || 0;
+	const reserved = Number(withdrawalRes.rows[0].reserved) || 0;
+
+	return {
+		totalCommission,
+		commissionCount: Number(commissionRes.rows[0].count) || 0,
+		reserved,
+		paidWithdrawals: Number(withdrawalRes.rows[0].paid) || 0,
+		pendingWithdrawals: Number(withdrawalRes.rows[0].pending_count) || 0,
+		available: Math.max(0, totalCommission - reserved),
+		salesCount: Number(salesRes.rows[0].paid_count) || 0,
+		revenueCents: Number(salesRes.rows[0].revenue) || 0,
+		favoritesCount: Number(favoritesRes.rows[0].count) || 0
+	};
+}
+
+async function loadLoggedClient(req) {
+	if (!req.session || !req.session.client || !req.session.client.slug) return null;
+	const { rows } = await pool.query('SELECT * FROM stores WHERE slug = $1', [req.session.client.slug]);
+	if (rows.length === 0 || rows[0].active === false) {
+		req.session.client = null;
+		return null;
+	}
+	return rows[0];
+}
+
+// ---------- Admin: clientes ----------
+app.get('/admin/clientes', requireAuth, requireGlobalAdmin, async (req, res) => {
 	try {
-		const { rows: stores } = await pool.query('SELECT * FROM stores ORDER BY slug ASC');
-		const { rows: users } = await pool.query('SELECT * FROM users ORDER BY email ASC');
-		res.render('admin_stores', { stores, users });
+		const { rows: clientsRaw } = await pool.query(`
+			SELECT s.*,
+				(SELECT COUNT(*) FROM payments p WHERE p.store_slug = s.slug AND p.status = 'paid')::int AS sales_count,
+				(SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.store_slug = s.slug AND p.status = 'paid')::bigint AS sales_cents,
+				(SELECT COALESCE(SUM(c.commission_cents), 0) FROM client_commissions c WHERE c.store_slug = s.slug)::bigint AS commission_cents,
+				(SELECT COALESCE(SUM(w.amount_cents), 0) FROM client_withdrawals w WHERE w.store_slug = s.slug AND w.status IN ('pending','approved','paid'))::bigint AS reserved_cents,
+				(SELECT COUNT(*) FROM client_withdrawals w WHERE w.store_slug = s.slug AND w.status = 'pending')::int AS pending_withdrawals
+			FROM stores s
+			ORDER BY s.name ASC
+		`);
+		const clients = clientsRaw.map(c => ({ ...c, site_url: getReferralUrl(req, c.slug) }));
+
+		const totals = clients.reduce((acc, c) => {
+			acc.clients += 1;
+			acc.sales += Number(c.sales_count) || 0;
+			acc.salesCents += Number(c.sales_cents) || 0;
+			acc.commissionCents += Number(c.commission_cents) || 0;
+			acc.availableCents += Math.max(0, (Number(c.commission_cents) || 0) - (Number(c.reserved_cents) || 0));
+			acc.pendingWithdrawals += Number(c.pending_withdrawals) || 0;
+			return acc;
+		}, { clients: 0, sales: 0, salesCents: 0, commissionCents: 0, availableCents: 0, pendingWithdrawals: 0 });
+
+		res.render('admin_clients', {
+			clients,
+			totals,
+			success: req.query.success || null,
+			error: req.query.error || null
+		});
 	} catch (e) {
 		console.error(e);
-		res.status(500).send('Erro ao carregar lojas e usuários.');
+		res.status(500).send('Erro ao carregar clientes.');
 	}
 });
 
-app.post('/admin/lojas', requireAuth, requireGlobalAdmin, upload.single('logoFile'), async (req, res) => {
-	const { slug, name, mp_access_token, logo_url } = req.body;
-	let finalLogoUrl = logo_url || '';
-	if (req.file) {
-		finalLogoUrl = '/images/produtos/' + req.file.filename;
+// Compatibilidade com o endereço antigo
+app.get('/admin/lojas', requireAuth, requireGlobalAdmin, (req, res) => res.redirect('/admin/clientes'));
+
+app.post('/admin/clientes', requireAuth, requireGlobalAdmin, upload.single('logoFile'), async (req, res) => {
+	const { slug, name, email, phone, pix_key, commission_rate, password, logo_url, active } = req.body;
+	const cleanSlug = String(slug || '').toLowerCase().trim();
+	if (!cleanSlug || !/^[a-z0-9-]+$/.test(cleanSlug)) {
+		return res.redirect('/admin/clientes?error=slug');
 	}
+	if (!name || !email) {
+		return res.redirect('/admin/clientes?error=dados');
+	}
+
+	let finalLogoUrl = (logo_url || '').trim();
+	if (req.file) finalLogoUrl = '/images/produtos/' + req.file.filename;
+
 	try {
+		const exists = await pool.query('SELECT id FROM stores WHERE slug = $1', [cleanSlug]);
+		if (exists.rows.length > 0) {
+			return res.redirect('/admin/clientes?error=slug-existe');
+		}
+
+		const rate = Number(String(commission_rate || '20').replace(',', '.')) || 20;
+		const pass = (password && String(password).trim()) ? String(password).trim() : 'Mudar@123';
+
 		await pool.query(
-			`INSERT INTO stores (slug, name, mp_access_token, logo_url)
-			 VALUES ($1, $2, $3, $4)
-			 ON CONFLICT (slug) DO UPDATE 
-			 SET name = EXCLUDED.name, mp_access_token = EXCLUDED.mp_access_token, 
-			     logo_url = EXCLUDED.logo_url`,
-			[slug.toLowerCase().trim(), name, mp_access_token, finalLogoUrl || null]
+			`INSERT INTO stores (slug, name, email, password_hash, commission_rate, phone, pix_key, logo_url, mp_access_token, active)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+			[
+				cleanSlug,
+				String(name).trim(),
+				String(email).trim().toLowerCase(),
+				hashPassword(pass),
+				rate,
+				phone ? String(phone).trim() : null,
+				pix_key ? String(pix_key).trim() : null,
+				finalLogoUrl || null,
+				process.env.MP_ACCESS_TOKEN || 'TEST-XXXXXXXXXX',
+				active === 'on' || active === 'true' || active === '1'
+			]
 		);
-		res.redirect('/admin/lojas');
+		res.redirect('/admin/clientes?success=1');
 	} catch (e) {
 		console.error(e);
-		res.status(500).send('Erro ao cadastrar loja.');
+		res.status(500).send('Erro ao cadastrar cliente.');
 	}
 });
 
-app.post('/admin/lojas/editar', requireAuth, requireGlobalAdmin, upload.single('logoFile'), async (req, res) => {
-	const { id, slug, name, mp_access_token, logo_url, removeLogo } = req.body;
-	try {
-		const { rows: currentStoreRows } = await pool.query('SELECT logo_url FROM stores WHERE id = $1', [id]);
-		const oldLogoUrl = currentStoreRows[0]?.logo_url;
+app.post('/admin/clientes/editar', requireAuth, requireGlobalAdmin, upload.single('logoFile'), async (req, res) => {
+	const { id, slug, name, email, phone, pix_key, commission_rate, password, logo_url, removeLogo, active } = req.body;
+	const cleanSlug = String(slug || '').toLowerCase().trim();
+	if (!id || !cleanSlug || !/^[a-z0-9-]+$/.test(cleanSlug)) {
+		return res.redirect('/admin/clientes?error=slug');
+	}
 
-		let finalLogoUrl = logo_url || '';
+	try {
+		const { rows: currentRows } = await pool.query('SELECT * FROM stores WHERE id = $1', [id]);
+		if (currentRows.length === 0) return res.redirect('/admin/clientes?error=nao-encontrado');
+		const current = currentRows[0];
+
+		const conflict = await pool.query('SELECT id FROM stores WHERE slug = $1 AND id <> $2', [cleanSlug, id]);
+		if (conflict.rows.length > 0) {
+			return res.redirect('/admin/clientes?error=slug-existe');
+		}
+
+		let finalLogoUrl = current.logo_url || '';
 		if (removeLogo === 'true') {
 			finalLogoUrl = '';
-			if (oldLogoUrl) {
-				deleteLocalFile(oldLogoUrl);
-			}
+			if (current.logo_url) deleteLocalFile(current.logo_url);
 		} else if (req.file) {
 			finalLogoUrl = '/images/produtos/' + req.file.filename;
-			if (oldLogoUrl) {
-				deleteLocalFile(oldLogoUrl);
-			}
+			if (current.logo_url) deleteLocalFile(current.logo_url);
+		} else if (logo_url && String(logo_url).trim()) {
+			finalLogoUrl = String(logo_url).trim();
 		}
 
+		const rate = Number(String(commission_rate || current.commission_rate || '20').replace(',', '.')) || 20;
+		const isActive = active === 'on' || active === 'true' || active === '1';
+		const newPassword = (password && String(password).trim()) ? hashPassword(String(password).trim()) : null;
+
 		await pool.query(
-			`UPDATE stores SET slug = $1, name = $2, mp_access_token = $3, logo_url = $4 WHERE id = $5`,
-			[slug.toLowerCase().trim(), name, mp_access_token, finalLogoUrl || null, id]
+			`UPDATE stores SET slug = $1, name = $2, email = $3, commission_rate = $4, phone = $5,
+			        pix_key = $6, logo_url = $7, active = $8, updated_at = CURRENT_TIMESTAMP
+			 WHERE id = $9`,
+			[
+				cleanSlug,
+				String(name || '').trim(),
+				String(email || '').trim().toLowerCase(),
+				rate,
+				phone ? String(phone).trim() : null,
+				pix_key ? String(pix_key).trim() : null,
+				finalLogoUrl || null,
+				isActive,
+				id
+			]
 		);
-		res.redirect('/admin/lojas');
+
+		if (newPassword) {
+			await pool.query('UPDATE stores SET password_hash = $1 WHERE id = $2', [newPassword, id]);
+		}
+
+		// Se o slug (subdomínio) mudou, mantém histórico vinculado ao cliente
+		if (cleanSlug !== current.slug) {
+			await pool.query('UPDATE payments SET store_slug = $1 WHERE store_slug = $2', [cleanSlug, current.slug]);
+			await pool.query('UPDATE customer_logs SET store_slug = $1 WHERE store_slug = $2', [cleanSlug, current.slug]);
+			await pool.query('UPDATE client_commissions SET store_slug = $1 WHERE store_slug = $2', [cleanSlug, current.slug]);
+			await pool.query('UPDATE client_withdrawals SET store_slug = $1 WHERE store_slug = $2', [cleanSlug, current.slug]);
+			await pool.query('UPDATE client_favorites SET store_slug = $1 WHERE store_slug = $2', [cleanSlug, current.slug]);
+			await pool.query('UPDATE users SET store_slug = $1 WHERE store_slug = $2', [cleanSlug, current.slug]);
+		}
+
+		res.redirect('/admin/clientes?success=2');
 	} catch (e) {
 		console.error(e);
-		res.status(500).send('Erro ao editar loja.');
+		res.status(500).send('Erro ao editar cliente.');
 	}
 });
 
-app.post('/admin/lojas/excluir/:id', requireAuth, requireGlobalAdmin, async (req, res) => {
+app.post('/admin/clientes/excluir/:id', requireAuth, requireGlobalAdmin, async (req, res) => {
 	try {
-		const { rows: currentStoreRows } = await pool.query('SELECT logo_url FROM stores WHERE id = $1', [req.params.id]);
-		const oldLogoUrl = currentStoreRows[0]?.logo_url;
-		if (oldLogoUrl) {
-			deleteLocalFile(oldLogoUrl);
-		}
+		const { rows } = await pool.query('SELECT slug, logo_url FROM stores WHERE id = $1', [req.params.id]);
+		if (rows.length === 0) return res.redirect('/admin/clientes');
+		const client = rows[0];
+		if (client.logo_url) deleteLocalFile(client.logo_url);
 
+		await pool.query('DELETE FROM client_commissions WHERE store_slug = $1', [client.slug]);
+		await pool.query('DELETE FROM client_withdrawals WHERE store_slug = $1', [client.slug]);
+		await pool.query('DELETE FROM client_favorites WHERE store_slug = $1', [client.slug]);
 		await pool.query('DELETE FROM stores WHERE id = $1', [req.params.id]);
-		res.redirect('/admin/lojas');
+		res.redirect('/admin/clientes?success=3');
 	} catch (e) {
 		console.error(e);
-		res.status(500).send('Erro ao excluir loja.');
+		res.status(500).send('Erro ao excluir cliente.');
 	}
 });
 
-app.post('/admin/usuarios', requireAuth, requireGlobalAdmin, async (req, res) => {
-	const { email, password, role, store_slug } = req.body;
+app.post('/admin/clientes/senha/:id', requireAuth, requireGlobalAdmin, async (req, res) => {
+	try {
+		await pool.query('UPDATE stores SET password_hash = $1 WHERE id = $2', [hashPassword('Mudar@123'), req.params.id]);
+		res.redirect('/admin/clientes?success=senha');
+	} catch (e) {
+		console.error(e);
+		res.status(500).send('Erro ao redefinir senha.');
+	}
+});
+
+app.post('/admin/clientes/status/:id', requireAuth, requireGlobalAdmin, async (req, res) => {
+	try {
+		await pool.query('UPDATE stores SET active = NOT COALESCE(active, TRUE) WHERE id = $1', [req.params.id]);
+		res.redirect('/admin/clientes?success=4');
+	} catch (e) {
+		console.error(e);
+		res.status(500).send('Erro ao alterar status do cliente.');
+	}
+});
+
+// ---------- Admin: saques ----------
+app.get('/admin/saques', requireAuth, requireGlobalAdmin, async (req, res) => {
+	try {
+		const status = ['pending', 'approved', 'paid', 'rejected'].includes(req.query.status) ? req.query.status : '';
+		const params = [];
+		let where = '';
+		if (status) {
+			params.push(status);
+			where = 'WHERE w.status = $1';
+		}
+		const { rows: withdrawals } = await pool.query(`
+			SELECT w.*, s.name AS client_name, s.email AS client_email
+			FROM client_withdrawals w
+			LEFT JOIN stores s ON s.slug = w.store_slug
+			${where}
+			ORDER BY CASE WHEN w.status = 'pending' THEN 0 ELSE 1 END, w.requested_at DESC
+			LIMIT 500
+		`, params);
+
+		const { rows: summaryRows } = await pool.query(`
+			SELECT
+				COUNT(*) FILTER (WHERE status = 'pending')::int AS pending_count,
+				COALESCE(SUM(CASE WHEN status = 'pending' THEN amount_cents ELSE 0 END), 0)::bigint AS pending_cents,
+				COUNT(*) FILTER (WHERE status = 'paid')::int AS paid_count,
+				COALESCE(SUM(CASE WHEN status = 'paid' THEN amount_cents ELSE 0 END), 0)::bigint AS paid_cents
+			FROM client_withdrawals
+		`);
+
+		res.render('admin_withdrawals', {
+			withdrawals,
+			summary: summaryRows[0],
+			status,
+			success: req.query.success || null
+		});
+	} catch (e) {
+		console.error(e);
+		res.status(500).send('Erro ao carregar saques.');
+	}
+});
+
+app.post('/admin/saques/:id/aprovar', requireAuth, requireGlobalAdmin, async (req, res) => {
 	try {
 		await pool.query(
-			`INSERT INTO users (email, password, role, store_slug)
-			 VALUES ($1, $2, $3, $4)
-			 ON CONFLICT (email) DO UPDATE 
-			 SET password = EXCLUDED.password, role = EXCLUDED.role, store_slug = EXCLUDED.store_slug`,
-			[email.trim(), password, role, store_slug || null]
+			`UPDATE client_withdrawals SET status = 'approved', processed_at = CURRENT_TIMESTAMP
+			 WHERE id = $1 AND status = 'pending'`,
+			[req.params.id]
 		);
-		res.redirect('/admin/lojas');
+		res.redirect('/admin/saques?success=1');
 	} catch (e) {
 		console.error(e);
-		res.status(500).send('Erro ao cadastrar subadmin.');
+		res.status(500).send('Erro ao aprovar saque.');
 	}
 });
 
-app.post('/admin/usuarios/excluir/:id', requireAuth, requireGlobalAdmin, async (req, res) => {
+app.post('/admin/saques/:id/pagar', requireAuth, requireGlobalAdmin, async (req, res) => {
 	try {
-		await pool.query('DELETE FROM users WHERE id = $1', [req.params.id]);
-		res.redirect('/admin/lojas');
+		await pool.query(
+			`UPDATE client_withdrawals SET status = 'paid', processed_at = CURRENT_TIMESTAMP
+			 WHERE id = $1 AND status IN ('pending', 'approved')`,
+			[req.params.id]
+		);
+		res.redirect('/admin/saques?success=2');
 	} catch (e) {
 		console.error(e);
-		res.status(500).send('Erro ao excluir subadmin.');
+		res.status(500).send('Erro ao marcar saque como pago.');
+	}
+});
+
+app.post('/admin/saques/:id/recusar', requireAuth, requireGlobalAdmin, async (req, res) => {
+	try {
+		const note = req.body && req.body.note ? String(req.body.note).trim() : null;
+		await pool.query(
+			`UPDATE client_withdrawals SET status = 'rejected', admin_note = $1, processed_at = CURRENT_TIMESTAMP
+			 WHERE id = $2 AND status IN ('pending', 'approved')`,
+			[note, req.params.id]
+		);
+		res.redirect('/admin/saques?success=3');
+	} catch (e) {
+		console.error(e);
+		res.status(500).send('Erro ao recusar saque.');
+	}
+});
+
+// ---------- Área do cliente ----------
+app.get('/cliente/login', async (req, res) => {
+	if (req.session && req.session.client) return res.redirect('/cliente');
+	res.render('cliente_login', { error: null, store: req.store });
+});
+
+app.post('/cliente/login', async (req, res) => {
+	const email = req.body && req.body.email ? String(req.body.email).trim() : '';
+	const password = req.body && req.body.password ? String(req.body.password) : '';
+	try {
+		const { rows } = await pool.query('SELECT * FROM stores WHERE LOWER(email) = LOWER($1) LIMIT 1', [email]);
+		const client = rows[0];
+		if (!client || client.active === false || !verifyPassword(password, client.password_hash)) {
+			return res.status(401).render('cliente_login', { error: 'E-mail ou senha inválidos.', store: req.store });
+		}
+		req.session.client = {
+			id: client.id,
+			slug: client.slug,
+			name: client.name,
+			email: client.email
+		};
+		req.session.save(() => res.redirect('/cliente'));
+	} catch (e) {
+		console.error(e);
+		res.status(500).render('cliente_login', { error: 'Erro ao entrar. Tente novamente.', store: req.store });
+	}
+});
+
+app.get('/cliente/logout', (req, res) => {
+	if (req.session) req.session.client = null;
+	res.redirect('/cliente/login');
+});
+
+app.get('/cliente', requireClient, async (req, res) => {
+	try {
+		const client = await loadLoggedClient(req);
+		if (!client) return res.redirect('/cliente/login');
+
+		const [summary, recentSales, recentCommissions] = await Promise.all([
+			getClientSummary(client.slug),
+			pool.query(
+				`SELECT id, product_name, amount, discount_cents, payment_method, status, created_at
+				 FROM payments WHERE store_slug = $1 ORDER BY created_at DESC LIMIT 6`,
+				[client.slug]
+			),
+			pool.query(
+				`SELECT * FROM client_commissions WHERE store_slug = $1 ORDER BY created_at DESC LIMIT 6`,
+				[client.slug]
+			)
+		]);
+
+		res.render('cliente_dashboard', {
+			cliente: client,
+			summary,
+			recentSales: recentSales.rows,
+			recentCommissions: recentCommissions.rows,
+			referralUrl: getReferralUrl(req, client.slug)
+		});
+	} catch (e) {
+		console.error(e);
+		res.status(500).send('Erro ao carregar a área do cliente.');
+	}
+});
+
+app.get('/cliente/compras', requireClient, async (req, res) => {
+	try {
+		const client = await loadLoggedClient(req);
+		if (!client) return res.redirect('/cliente/login');
+		const { rows: purchases } = await pool.query(
+			`SELECT id, product_name, amount, discount_cents, payment_method, status, email, created_at, paid_at
+			 FROM payments WHERE store_slug = $1 ORDER BY created_at DESC LIMIT 200`,
+			[client.slug]
+		);
+		res.render('cliente_compras', { cliente: client, purchases, summary: await getClientSummary(client.slug) });
+	} catch (e) {
+		console.error(e);
+		res.status(500).send('Erro ao carregar compras.');
+	}
+});
+
+app.get('/cliente/favoritos', requireClient, async (req, res) => {
+	try {
+		const client = await loadLoggedClient(req);
+		if (!client) return res.redirect('/cliente/login');
+		const { rows: favorites } = await pool.query(
+			`SELECT p.id, p.name, p.price, p.price_before, p.image, p.licence, f.created_at AS favorited_at
+			 FROM client_favorites f
+			 JOIN products p ON p.id = f.product_id
+			 WHERE f.store_slug = $1
+			 ORDER BY f.created_at DESC`,
+			[client.slug]
+		);
+		res.render('cliente_favoritos', { cliente: client, favorites });
+	} catch (e) {
+		console.error(e);
+		res.status(500).send('Erro ao carregar favoritos.');
+	}
+});
+
+app.post('/cliente/favoritos/:productId', requireClient, async (req, res) => {
+	try {
+		const client = await loadLoggedClient(req);
+		if (!client) return res.redirect('/cliente/login');
+		const productId = String(req.params.productId);
+		const exists = await pool.query(
+			'SELECT id FROM client_favorites WHERE store_slug = $1 AND product_id = $2',
+			[client.slug, productId]
+		);
+		if (exists.rows.length > 0) {
+			await pool.query('DELETE FROM client_favorites WHERE store_slug = $1 AND product_id = $2', [client.slug, productId]);
+		} else {
+			await pool.query(
+				`INSERT INTO client_favorites (store_slug, product_id) VALUES ($1, $2)
+				 ON CONFLICT (store_slug, product_id) DO NOTHING`,
+				[client.slug, productId]
+			);
+		}
+		const back = req.body && typeof req.body.redirect === 'string' && req.body.redirect.startsWith('/')
+			? req.body.redirect
+			: '/cliente/favoritos';
+		res.redirect(back);
+	} catch (e) {
+		console.error(e);
+		res.redirect('/cliente/favoritos');
+	}
+});
+
+app.get('/cliente/indique', requireClient, async (req, res) => {
+	try {
+		const client = await loadLoggedClient(req);
+		if (!client) return res.redirect('/cliente/login');
+		res.render('cliente_indique', {
+			cliente: client,
+			summary: await getClientSummary(client.slug),
+			referralUrl: getReferralUrl(req, client.slug)
+		});
+	} catch (e) {
+		console.error(e);
+		res.status(500).send('Erro ao carregar indicações.');
+	}
+});
+
+app.get('/cliente/saldo', requireClient, async (req, res) => {
+	try {
+		const client = await loadLoggedClient(req);
+		if (!client) return res.redirect('/cliente/login');
+
+		const [summary, withdrawals, ledger] = await Promise.all([
+			getClientSummary(client.slug),
+			pool.query(
+				`SELECT * FROM client_withdrawals WHERE store_slug = $1 ORDER BY requested_at DESC LIMIT 50`,
+				[client.slug]
+			),
+			pool.query(
+				`SELECT 'commission' AS kind, id, commission_cents AS amount_cents,
+				        description, created_at, 'credit' AS direction, NULL AS status
+				 FROM client_commissions WHERE store_slug = $1
+				 UNION ALL
+				 SELECT 'withdrawal' AS kind, id, amount_cents,
+				        'Saque solicitado' AS description, requested_at AS created_at, 'debit' AS direction, status
+				 FROM client_withdrawals WHERE store_slug = $1
+				 ORDER BY created_at DESC LIMIT 120`,
+				[client.slug]
+			)
+		]);
+
+		res.render('cliente_saldo', {
+			cliente: client,
+			summary,
+			withdrawals: withdrawals.rows,
+			ledger: ledger.rows,
+			success: req.query.success || null,
+			error: req.query.error || null
+		});
+	} catch (e) {
+		console.error(e);
+		res.status(500).send('Erro ao carregar saldo.');
+	}
+});
+
+app.post('/cliente/saques', requireClient, async (req, res) => {
+	try {
+		const client = await loadLoggedClient(req);
+		if (!client) return res.redirect('/cliente/login');
+
+		const amountCents = Math.round(Number(String(req.body.amount || '').replace(',', '.')) * 100);
+		const pixKey = req.body.pix_key ? String(req.body.pix_key).trim() : (client.pix_key || '');
+
+		if (!Number.isFinite(amountCents) || amountCents < 1000) {
+			return res.redirect('/cliente/saldo?error=valor');
+		}
+		if (!pixKey) {
+			return res.redirect('/cliente/saldo?error=chave');
+		}
+
+		const summary = await getClientSummary(client.slug);
+		if (amountCents > summary.available) {
+			return res.redirect('/cliente/saldo?error=saldo');
+		}
+
+		await pool.query(
+			`INSERT INTO client_withdrawals (store_slug, amount_cents, pix_key, status) VALUES ($1, $2, $3, 'pending')`,
+			[client.slug, amountCents, pixKey]
+		);
+		if (!client.pix_key) {
+			await pool.query('UPDATE stores SET pix_key = $1 WHERE id = $2', [pixKey, client.id]);
+		}
+		sendTelegramMessage([
+			'🏦 <b>Nova solicitação de saque!</b>',
+			'',
+			`👤 Cliente: ${escapeTelegram(client.name)} (${escapeTelegram(client.slug)})`,
+			`💵 Valor: ${formatBRL(amountCents)}`,
+			`🔑 Chave Pix: ${escapeTelegram(pixKey)}`
+		].join('\n')).catch(() => {});
+		res.redirect('/cliente/saldo?success=1');
+	} catch (e) {
+		console.error(e);
+		res.redirect('/cliente/saldo?error=interno');
+	}
+});
+
+app.get('/cliente/senha', requireClient, async (req, res) => {
+	const client = await loadLoggedClient(req);
+	if (!client) return res.redirect('/cliente/login');
+	res.render('cliente_senha', { cliente: client, success: req.query.success || null, error: req.query.error || null });
+});
+
+app.post('/cliente/senha', requireClient, async (req, res) => {
+	try {
+		const client = await loadLoggedClient(req);
+		if (!client) return res.redirect('/cliente/login');
+
+		const current = req.body.current ? String(req.body.current) : '';
+		const newPassword = req.body.new_password ? String(req.body.new_password) : '';
+		const confirm = req.body.confirm_password ? String(req.body.confirm_password) : '';
+
+		if (!verifyPassword(current, client.password_hash)) {
+			return res.redirect('/cliente/senha?error=atual');
+		}
+		if (newPassword.length < 6 || newPassword !== confirm) {
+			return res.redirect('/cliente/senha?error=nova');
+		}
+		await pool.query('UPDATE stores SET password_hash = $1 WHERE id = $2', [hashPassword(newPassword), client.id]);
+		res.redirect('/cliente/senha?success=1');
+	} catch (e) {
+		console.error(e);
+		res.redirect('/cliente/senha?error=interno');
+	}
+});
+
+app.get('/cliente/dados', requireClient, async (req, res) => {
+	const client = await loadLoggedClient(req);
+	if (!client) return res.redirect('/cliente/login');
+	res.render('cliente_dados', { cliente: client, success: req.query.success || null, error: req.query.error || null });
+});
+
+app.post('/cliente/dados', requireClient, async (req, res) => {
+	try {
+		const client = await loadLoggedClient(req);
+		if (!client) return res.redirect('/cliente/login');
+
+		const name = req.body.name ? String(req.body.name).trim() : '';
+		const email = req.body.email ? String(req.body.email).trim().toLowerCase() : '';
+		const phone = req.body.phone ? String(req.body.phone).trim() : null;
+		const cpf = req.body.cpf ? String(req.body.cpf).trim() : null;
+		const pixKey = req.body.pix_key ? String(req.body.pix_key).trim() : null;
+
+		if (!name || !email || !email.includes('@')) {
+			return res.redirect('/cliente/dados?error=dados');
+		}
+		const conflict = await pool.query(
+			'SELECT id FROM stores WHERE LOWER(email) = LOWER($1) AND id <> $2',
+			[email, client.id]
+		);
+		if (conflict.rows.length > 0) {
+			return res.redirect('/cliente/dados?error=email');
+		}
+
+		await pool.query(
+			`UPDATE stores SET name = $1, email = $2, phone = $3, cpf = $4, pix_key = $5, updated_at = CURRENT_TIMESTAMP WHERE id = $6`,
+			[name, email, phone, cpf, pixKey, client.id]
+		);
+		req.session.client = { id: client.id, slug: client.slug, name, email };
+		res.redirect('/cliente/dados?success=1');
+	} catch (e) {
+		console.error(e);
+		res.redirect('/cliente/dados?error=interno');
 	}
 });
 
@@ -1113,13 +1908,19 @@ app.post('/admin/categorias/excluir/:id', requireAuth, async (req, res) => {
 	}
 });
 
-// Admin - Configurações da Loja e do Banner
+// Admin - Configurações da Loja e do Banner Rotativo
 app.get('/admin/configuracao', requireAuth, async (req, res) => {
 	try {
 		const { rows } = await pool.query('SELECT * FROM stores WHERE slug = $1', [req.store.slug]);
 		const store = rows[0];
-		const products = await getAllProducts();
-		res.render('admin_config', { store, products, userRole: req.session.userRole });
+		const banners = await getAllBanners();
+		res.render('admin_config', {
+			store,
+			banners,
+			userRole: req.session.userRole,
+			success: req.query.success || null,
+			error: req.query.error || null
+		});
 	} catch (e) {
 		console.error(e);
 		res.status(500).send('Erro ao carregar configurações.');
@@ -1128,18 +1929,13 @@ app.get('/admin/configuracao', requireAuth, async (req, res) => {
 
 app.post('/admin/configuracao', requireAuth, upload.fields([{ name: 'logoFile', maxCount: 1 }, { name: 'bannerImageFile', maxCount: 1 }]), async (req, res) => {
 	const {
-		name, logoUrl, resendApiKey, resendFrom, mpAccessToken,
-		bannerProductId, bannerTitle, bannerSubtitle, bannerTimerHours, bannerBackgroundImage, removeLogo
+		name, logoUrl, resendApiKey, resendFrom, mpAccessToken, removeLogo
 	} = req.body;
 
-	let bgImagePath = bannerBackgroundImage || '';
-	if (req.files && req.files['bannerImageFile'] && req.files['bannerImageFile'][0]) {
-		bgImagePath = '/images/produtos/' + req.files['bannerImageFile'][0].filename;
-	}
-
 	try {
-		const { rows: currentStoreRows } = await pool.query('SELECT logo_url FROM stores WHERE slug = $1', [req.store.slug]);
+		const { rows: currentStoreRows } = await pool.query('SELECT logo_url, mp_access_token FROM stores WHERE slug = $1', [req.store.slug]);
 		const oldLogoUrl = currentStoreRows[0]?.logo_url;
+		const existingToken = currentStoreRows[0]?.mp_access_token || '';
 
 		let finalLogoUrl = logoUrl || '';
 		if (removeLogo === 'true') {
@@ -1160,24 +1956,14 @@ app.post('/admin/configuracao', requireAuth, upload.fields([{ name: 'logoFile', 
 				logo_url = $2,
 				resend_api_key = $3,
 				resend_from = $4,
-				mp_access_token = $5,
-				banner_product_id = $6,
-				banner_background_image = $7,
-				banner_title = $8,
-				banner_subtitle = $9,
-				banner_timer_hours = $10
-			 WHERE slug = $11`,
+				mp_access_token = $5
+			 WHERE slug = $6`,
 			[
 				name || '',
 				finalLogoUrl || null,
 				resendApiKey || null,
 				resendFrom || null,
-				mpAccessToken || '',
-				bannerProductId || null,
-				bgImagePath || null,
-				bannerTitle || null,
-				bannerSubtitle || null,
-				bannerTimerHours ? parseInt(bannerTimerHours) : 8,
+				(mpAccessToken && String(mpAccessToken).trim()) ? String(mpAccessToken).trim() : existingToken,
 				req.store.slug
 			]
 		);
@@ -1185,6 +1971,77 @@ app.post('/admin/configuracao', requireAuth, upload.fields([{ name: 'logoFile', 
 	} catch (e) {
 		console.error(e);
 		res.status(500).send('Erro ao salvar configurações.');
+	}
+});
+
+// Admin - Adicionar imagem(ns) ao banner rotativo
+app.post('/admin/banners', requireAuth, upload.array('bannerFiles', 10), async (req, res) => {
+	try {
+		const imageUrl = req.body && req.body.imageUrl ? String(req.body.imageUrl).trim() : '';
+		const linkUrl = req.body && req.body.linkUrl ? String(req.body.linkUrl).trim() : null;
+		const files = req.files || [];
+
+		const imagesToAdd = [];
+		for (const file of files) {
+			imagesToAdd.push('/images/produtos/' + file.filename);
+		}
+		if (imageUrl) {
+			imagesToAdd.push(imageUrl);
+		}
+
+		if (imagesToAdd.length === 0) {
+			return res.redirect('/admin/configuracao?error=banner-vazio#banners-section');
+		}
+
+		const { rows: maxRows } = await pool.query('SELECT COALESCE(MAX(sort_order), 0)::int AS max_order FROM banners');
+		let nextOrder = (maxRows[0]?.max_order || 0) + 1;
+
+		for (const img of imagesToAdd) {
+			await pool.query(
+				`INSERT INTO banners (image_url, link_url, sort_order, active) VALUES ($1, $2, $3, TRUE)`,
+				[img, linkUrl || null, nextOrder++]
+			);
+		}
+
+		res.redirect('/admin/configuracao?success=banner-add#banners-section');
+	} catch (e) {
+		console.error('Erro ao adicionar banner:', e);
+		res.status(500).send('Erro ao adicionar banner.');
+	}
+});
+
+// Admin - Reordenar imagens do banner rotativo
+app.post('/admin/banners/reordenar', requireAuth, async (req, res) => {
+	try {
+		const { ids } = req.body || {};
+		if (Array.isArray(ids) && ids.length > 0) {
+			for (let i = 0; i < ids.length; i++) {
+				const id = parseInt(ids[i], 10);
+				if (Number.isInteger(id)) {
+					await pool.query('UPDATE banners SET sort_order = $1 WHERE id = $2', [i + 1, id]);
+				}
+			}
+			return res.json({ success: true });
+		}
+		return res.status(400).json({ success: false, error: 'Lista de IDs inválida.' });
+	} catch (e) {
+		console.error('Erro ao reordenar banners:', e);
+		return res.status(500).json({ success: false, error: 'Erro ao reordenar banners.' });
+	}
+});
+
+// Admin - Excluir imagem do banner rotativo
+app.post('/admin/banners/excluir/:id', requireAuth, async (req, res) => {
+	try {
+		const { rows } = await pool.query('SELECT image_url FROM banners WHERE id = $1', [req.params.id]);
+		if (rows.length > 0 && rows[0].image_url) {
+			deleteLocalFile(rows[0].image_url);
+		}
+		await pool.query('DELETE FROM banners WHERE id = $1', [req.params.id]);
+		res.redirect('/admin/configuracao?success=banner-del#banners-section');
+	} catch (e) {
+		console.error('Erro ao excluir banner:', e);
+		res.status(500).send('Erro ao excluir banner.');
 	}
 });
 
@@ -1450,7 +2307,16 @@ app.get('/produto/:id', async (req, res) => {
 
 		const orderbumpProduct = product.orderbump ? activeProducts.find(p => p.id === product.orderbump) : null;
 
-		res.render('product_detail', { product, relatedProducts, orderbumpProduct });
+		let isFavorite = false;
+		if (req.session && req.session.client && req.session.client.slug) {
+			const fav = await pool.query(
+				'SELECT id FROM client_favorites WHERE store_slug = $1 AND product_id = $2',
+				[req.session.client.slug, product.id]
+			).catch(() => ({ rows: [] }));
+			isFavorite = fav.rows.length > 0;
+		}
+
+		res.render('product_detail', { product, relatedProducts, orderbumpProduct, isFavorite });
 	} catch (err) {
 		console.error(err);
 		res.status(500).send('Erro ao carregar detalhes do produto');
@@ -1471,12 +2337,28 @@ app.post('/track-event', async (req, res) => {
 		if ((!clientIp || clientIp === '127.0.0.1') && ipAddress) {
 			clientIp = ipAddress;
 		}
+		const sessionId = req.sessionID || 'guest';
 		const clientDevice = device || (/Mobi|Android|iPhone|iPad/i.test(req.headers['user-agent'] || '') ? 'Mobile' : 'Desktop');
+
+		if (eventType === 'clicked_checkout') {
+			const { rows: recentClick } = await pool.query(
+				`SELECT 1 FROM customer_logs
+				 WHERE event_type = 'clicked_checkout'
+				   AND product_id = $1
+				   AND (ip_address = $2 OR session_id = $3)
+				   AND created_at >= NOW() - INTERVAL '15 seconds'
+				 LIMIT 1`,
+				[productId, clientIp, sessionId]
+			);
+			if (recentClick.length > 0) {
+				return res.sendStatus(200);
+			}
+		}
 
 		await pool.query(
 			`INSERT INTO customer_logs (session_id, product_id, product_name, store_slug, event_type, ip_address, device)
 			 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-			[req.sessionID || 'guest', productId, productName, (req.store && req.store.slug) || 'compraslivre', eventType, clientIp, clientDevice]
+			[sessionId, productId, productName, (req.store && req.store.slug) || 'compraslivre', eventType, clientIp, clientDevice]
 		);
 		return res.sendStatus(200);
 	} catch (e) {
@@ -1553,7 +2435,29 @@ app.get('/admin/tracking', requireAuth, requireGlobalAdmin, async (req, res) => 
 		// Ordena os IPs pela atividade mais recente
 		const groupedLogsList = Object.values(groupedLogs).sort((a, b) => new Date(b.last_activity) - new Date(a.last_activity));
 
-		res.render('admin_tracking', { logs: groupedLogsList, stats: stats[0] });
+		// Filtros por checkbox: pagos, dados, clicou (podem ser combinados)
+		const allowedFilters = ['pagos', 'dados', 'clicou'];
+		const rawFilters = [].concat(req.query.f || []).flatMap(v => String(v).split(','));
+		const filters = rawFilters.map(f => String(f).trim().toLowerCase()).filter(f => allowedFilters.includes(f));
+		const uniqueFilters = [...new Set(filters)];
+
+		let filteredLogs = groupedLogsList;
+		if (uniqueFilters.length > 0) {
+			filteredLogs = groupedLogsList.filter(group => uniqueFilters.every(filter => {
+				if (filter === 'pagos') return group.purchased === true;
+				if (filter === 'dados') return group.activities.some(a => a.event_type === 'form_submitted');
+				if (filter === 'clicou') return group.activities.some(a => a.event_type === 'clicked_checkout');
+				return true;
+			}));
+		}
+
+		res.render('admin_tracking', {
+			logs: filteredLogs,
+			stats: stats[0],
+			filters: uniqueFilters,
+			totalGroups: groupedLogsList.length,
+			shownGroups: filteredLogs.length
+		});
 	} catch (e) {
 		console.error(e);
 		res.status(500).send('Erro ao carregar dashboard de tracking.');
@@ -1607,13 +2511,38 @@ app.post('/buy/:id', async (req, res) => {
 		const clientDevice = (req.body && req.body.device) ? String(req.body.device).trim() : (/Mobi|Android/i.test(req.headers['user-agent'] || '') ? 'Mobile' : 'Desktop');
 
 		const storeSlug = (req.store && req.store.slug) || 'compraslivre';
+		const sessionId = req.sessionID || 'guest';
 
-		// Registrar evento 'form_submitted'
-		await pool.query(
-			`INSERT INTO customer_logs (session_id, product_id, product_name, store_slug, event_type, email, whatsapp, ip_address, device)
-			 VALUES ($1, $2, $3, $4, 'form_submitted', $5, $6, $7, $8)`,
-			[req.sessionID || 'guest', id, product.name, storeSlug, email || null, whatsapp || null, clientIp, clientDevice]
-		).catch(e => console.error('Erro ao registrar log de form_submitted:', e));
+		// Garantir que o clique no botão de comprar seja sempre contabilizado no funil
+		try {
+			const { rows: recentClick } = await pool.query(
+				`SELECT 1 FROM customer_logs
+				 WHERE event_type = 'clicked_checkout'
+				   AND product_id = $1
+				   AND (ip_address = $2 OR session_id = $3)
+				   AND created_at >= NOW() - INTERVAL '15 seconds'
+				 LIMIT 1`,
+				[id, clientIp, sessionId]
+			);
+			if (recentClick.length === 0) {
+				await pool.query(
+					`INSERT INTO customer_logs (session_id, product_id, product_name, store_slug, event_type, ip_address, device)
+					 VALUES ($1, $2, $3, $4, 'clicked_checkout', $5, $6)`,
+					[sessionId, id, product.name, storeSlug, clientIp, clientDevice]
+				);
+			}
+		} catch (e) {
+			console.error('Erro ao registrar log de clicked_checkout:', e);
+		}
+
+		// Registrar 'form_submitted' aqui apenas se o formulário enviou e-mail ou WhatsApp
+		if (email || whatsapp) {
+			await pool.query(
+				`INSERT INTO customer_logs (session_id, product_id, product_name, store_slug, event_type, email, whatsapp, ip_address, device)
+				 VALUES ($1, $2, $3, $4, 'form_submitted', $5, $6, $7, $8)`,
+				[sessionId, id, product.name, storeSlug, email || null, whatsapp || null, clientIp, clientDevice]
+			).catch(e => console.error('Erro ao registrar log de form_submitted:', e));
+		}
 
 		let amount = product.price;
 		let description = product.name;
@@ -1748,6 +2677,25 @@ app.post('/checkout/pix/:token', async (req, res) => {
 			).catch(e => console.error('Erro ao atualizar dados do cliente no pagamento:', e));
 		}
 
+		// Registrar 'form_submitted' no funil de tracking quando o cliente preenche os dados no checkout
+		if (email || whatsapp) {
+			const logIp = row.ip_address || getClientIp(req);
+			const logDevice = row.device || (/Mobi|Android|iPhone|iPad/i.test(req.headers['user-agent'] || '') ? 'Mobile' : 'Desktop');
+			await pool.query(
+				`INSERT INTO customer_logs (session_id, product_id, product_name, store_slug, event_type, email, whatsapp, ip_address, device)
+				 SELECT $1, $2, $3, $4, 'form_submitted', $5, $6, $7, $8
+				 WHERE NOT EXISTS (
+					SELECT 1 FROM customer_logs
+					WHERE event_type = 'form_submitted'
+					  AND product_id = $2
+					  AND ip_address = $7
+					  AND COALESCE(email, '') = COALESCE($5, '')
+					  AND created_at >= NOW() - INTERVAL '60 seconds'
+				 )`,
+				[req.sessionID || 'guest', row.product_id || null, row.product_name || null, row.store_slug || 'compraslivre', email || null, whatsapp || null, logIp, logDevice]
+			).catch(e => console.error('Erro ao registrar form_submitted no Pix:', e));
+		}
+
 		const nameParts = customerName ? customerName.split(' ').filter(Boolean) : [];
 		const payerFirstName = nameParts.length > 0 ? nameParts[0] : (email ? email.split('@')[0] : 'Cliente');
 		const payerLastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : 'ComprasLivre';
@@ -1776,7 +2724,7 @@ app.post('/checkout/pix/:token', async (req, res) => {
 		}
 
 		console.log('Criando pagamento PIX no checkout (Mercado Pago)...', { description: requestBody.description, amount: transactionAmount });
-		const paymentClient = getPaymentInstance(req.store.mp_access_token);
+		const paymentClient = getPaymentInstance(process.env.MP_ACCESS_TOKEN);
 		const createResp = await paymentClient.create({ body: requestBody }, { idempotencyKey: idempotency });
 
 		const mp = createResp || {};
@@ -1837,8 +2785,28 @@ app.post('/checkout/preference/:token', async (req, res) => {
 			[email, whatsapp || null, customerName || null, token]
 		);
 
+		// Registrar 'form_submitted' no funil de tracking quando o cliente preenche os dados no checkout
+		if (email || whatsapp) {
+			const logIp = row.ip_address || getClientIp(req);
+			const logDevice = row.device || (/Mobi|Android|iPhone|iPad/i.test(req.headers['user-agent'] || '') ? 'Mobile' : 'Desktop');
+			await pool.query(
+				`INSERT INTO customer_logs (session_id, product_id, product_name, store_slug, event_type, email, whatsapp, ip_address, device)
+				 SELECT $1, $2, $3, $4, 'form_submitted', $5, $6, $7, $8
+				 WHERE NOT EXISTS (
+					SELECT 1 FROM customer_logs
+					WHERE event_type = 'form_submitted'
+					  AND product_id = $2
+					  AND ip_address = $7
+					  AND COALESCE(email, '') = COALESCE($5, '')
+					  AND created_at >= NOW() - INTERVAL '60 seconds'
+				 )`,
+				[req.sessionID || 'guest', row.product_id || null, row.product_name || null, row.store_slug || 'compraslivre', email || null, whatsapp || null, logIp, logDevice]
+			).catch(e => console.error('Erro ao registrar form_submitted no Cartão:', e));
+		}
+
 		const publicBase = getPublicBase(req);
-		const accessToken = (req.store && req.store.mp_access_token) || process.env.MP_ACCESS_TOKEN;
+		// Token do dono da plataforma (os clientes não recebem diretamente)
+		const accessToken = process.env.MP_ACCESS_TOKEN;
 		if (!accessToken) throw new Error('Token do Mercado Pago não configurado.');
 
 		const client = new MercadoPagoConfig({ accessToken });
@@ -1925,7 +2893,7 @@ app.get('/checkout/retorno/:token', async (req, res) => {
 		// Reconciliação direta com o Mercado Pago (fallback caso o webhook atrase)
 		if (paymentId) {
 			try {
-				const paymentClient = getPaymentInstance(req.store && req.store.mp_access_token);
+				const paymentClient = getPaymentInstance(process.env.MP_ACCESS_TOKEN);
 				const details = await paymentClient.get({ id: String(paymentId) });
 				const d = (details && details.body) ? details.body : details;
 				const extRef = d && d.external_reference;
@@ -2020,7 +2988,7 @@ app.post('/checkout/card/:token', async (req, res) => {
 		}
 
 		console.log('Criando pagamento no cartão (Mercado Pago)...', { description: requestBody.description, amount: transactionAmount, cardBrand });
-		const paymentClient = getPaymentInstance(req.store.mp_access_token);
+		const paymentClient = getPaymentInstance(process.env.MP_ACCESS_TOKEN);
 		const createResp = await paymentClient.create({ body: requestBody }, { idempotencyKey: idempotency });
 
 		const mp = createResp || {};
@@ -2157,7 +3125,7 @@ app.post('/checkout', async (req, res) => {
 			requestBody.notification_url = `${getPublicBase(req)}/webhook/mercadopago`;
 		}
 
-		const paymentClient = getPaymentInstance(req.store.mp_access_token);
+		const paymentClient = getPaymentInstance(process.env.MP_ACCESS_TOKEN);
 		const createResp = await paymentClient.create({ body: requestBody }, { idempotencyKey: idempotency });
 
 		const mp = createResp || {};
@@ -2225,15 +3193,8 @@ app.post('/webhook/mercadopago', async (req, res) => {
 				[paymentId]
 			)).rows;
 
-			let token = process.env.MP_ACCESS_TOKEN;
-			if (paymentRows.length > 0 && paymentRows[0].store_slug) {
-				const { rows: storeRows } = await pool.query('SELECT mp_access_token FROM stores WHERE slug = $1', [paymentRows[0].store_slug]);
-				if (storeRows.length > 0) {
-					token = storeRows[0].mp_access_token;
-				}
-			}
-
-			const paymentClient = getPaymentInstance(token);
+			// Todos os pagamentos pertencem ao token do dono da plataforma
+			const paymentClient = getPaymentInstance(process.env.MP_ACCESS_TOKEN);
 			const details = await paymentClient.get({ id: paymentId });
 			const detail = (details && details.body) ? details.body : details;
 			const status = (detail && detail.status) || '';
@@ -2411,6 +3372,13 @@ app.get('/acesso/:token', async (req, res) => {
 });
 
 const PORT = process.env.PORT || 3002;
-app.listen(PORT, () => {
-	console.log(`Servidor rodando na porta ${PORT}`);
-});
+initSchema()
+	.then(() => {
+		app.listen(PORT, () => {
+			console.log(`Servidor rodando na porta ${PORT}`);
+		});
+	})
+	.catch(err => {
+		console.error('Erro ao inicializar schema Postgres:', err);
+		process.exit(1);
+	});

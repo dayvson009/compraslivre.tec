@@ -1,0 +1,120 @@
+<%- include('partials/cliente_top', { active: 'senha', title: 'Mudar senha' }) %>
+
+<% if (success) { %>
+    <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-5 py-4 rounded-xl flex items-center gap-3">
+        <i class="fas fa-circle-check text-emerald-500"></i>
+        <span class="text-sm font-semibold">Senha alterada com sucesso! Use a nova senha no próximo login.</span>
+    </div>
+<% } %>
+<% if (error) { %>
+    <div class="bg-red-50 border border-red-200 text-red-700 px-5 py-4 rounded-xl flex items-center gap-3">
+        <i class="fas fa-circle-exclamation text-red-500"></i>
+        <span class="text-sm font-semibold">
+            <% if (error === 'atual') { %>A senha atual informada está incorreta.
+            <% } else if (error === 'nova') { %>A nova senha deve ter pelo menos 6 caracteres e coincidir com a confirmação.
+            <% } else { %>Não foi possível alterar a senha. Tente novamente. <% } %>
+        </span>
+    </div>
+<% } %>
+
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div>
+        <div class="text-[10px] uppercase tracking-[0.18em] font-extrabold text-blue-600">Segurança da conta</div>
+        <h1 class="text-2xl md:text-3xl font-extrabold text-slate-900 mt-1">Mudar minha senha</h1>
+        <p class="text-sm text-slate-500 mt-1">Confirme sua senha atual e crie uma nova senha exclusiva para sua conta.</p>
+    </div>
+    <a href="/cliente/dados" class="inline-flex items-center gap-2 border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-extrabold px-4 py-2.5 rounded-lg transition self-start">
+        <i class="fas fa-arrow-left text-[10px]"></i> Voltar ao perfil
+    </a>
+</div>
+
+<div class="grid lg:grid-cols-3 gap-5">
+    <div class="cl-card p-6 md:p-7 lg:col-span-2">
+        <div class="flex items-center gap-3 pb-5 border-b border-slate-100">
+            <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                <i class="fas fa-key"></i>
+            </div>
+            <div>
+                <div class="text-[10px] uppercase tracking-[0.16em] font-extrabold text-blue-600">Alteração protegida</div>
+                <h2 class="text-lg font-extrabold text-slate-800">Defina uma nova senha</h2>
+            </div>
+        </div>
+
+        <form action="/cliente/senha" method="POST" class="mt-6 space-y-5">
+            <div>
+                <label class="block text-xs font-extrabold text-slate-600 mb-1.5" for="current-pass">Senha atual</label>
+                <div class="relative">
+                    <i class="fas fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                    <input type="password" id="current-pass" name="current" required placeholder="Digite sua senha atual"
+                           class="w-full pl-10 pr-11 py-3 rounded-xl border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none text-sm">
+                    <button type="button" onclick="togglePassField('current-pass', this)" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                        <i class="far fa-eye"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-extrabold text-slate-600 mb-1.5" for="new-pass">Nova senha</label>
+                <div class="relative">
+                    <i class="fas fa-shield-halved absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                    <input type="password" id="new-pass" name="new_password" required minlength="6" placeholder="Crie uma nova senha"
+                           class="w-full pl-10 pr-11 py-3 rounded-xl border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none text-sm">
+                    <button type="button" onclick="togglePassField('new-pass', this)" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                        <i class="far fa-eye"></i>
+                    </button>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-1.5">Use pelo menos 6 caracteres combinando letras e números.</p>
+            </div>
+
+            <div>
+                <label class="block text-xs font-extrabold text-slate-600 mb-1.5" for="confirm-pass">Confirmar nova senha</label>
+                <div class="relative">
+                    <i class="fas fa-check absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                    <input type="password" id="confirm-pass" name="confirm_password" required minlength="6" placeholder="Repita a nova senha"
+                           class="w-full pl-10 pr-11 py-3 rounded-xl border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none text-sm">
+                    <button type="button" onclick="togglePassField('confirm-pass', this)" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                        <i class="far fa-eye"></i>
+                    </button>
+                </div>
+            </div>
+
+            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-extrabold py-3.5 rounded-xl text-sm shadow-lg shadow-blue-600/20 transition flex items-center justify-center gap-2">
+                <i class="fas fa-shield-halved"></i> Salvar nova senha
+            </button>
+        </form>
+    </div>
+
+    <div class="cl-card p-6 self-start">
+        <div class="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+            <i class="fas fa-circle-info"></i>
+        </div>
+        <h3 class="text-base font-extrabold text-slate-800 mt-3">Boas práticas</h3>
+        <p class="text-xs text-slate-500 mt-2 leading-relaxed">
+            Mantenha sua senha em segredo para proteger suas comissões e solicitações de saque via Pix.
+        </p>
+        <div class="mt-4 pt-4 border-t border-slate-100 space-y-2.5 text-xs text-slate-600">
+            <div class="flex items-start gap-2"><i class="fas fa-check text-emerald-500 mt-0.5"></i> Não reutilize senhas de outros sites.</div>
+            <div class="flex items-start gap-2"><i class="fas fa-check text-emerald-500 mt-0.5"></i> Não compartilhe sua senha pelo chat.</div>
+            <div class="flex items-start gap-2"><i class="fas fa-check text-emerald-500 mt-0.5"></i> A ComprasLivre nunca pede sua senha por mensagem.</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function togglePassField(id, btn) {
+        const input = document.getElementById(id);
+        const icon = btn ? btn.querySelector('i') : null;
+        if (!input || !icon) return;
+        if (input.type === 'password') {
+            input.type = 'text';
+            icon.classList.remove('fa-eye');
+            icon.classList.add('fa-eye-slash');
+        } else {
+            input.type = 'password';
+            icon.classList.remove('fa-eye-slash');
+            icon.classList.add('fa-eye');
+        }
+    }
+</script>
+
+<%- include('partials/cliente_bottom') %>

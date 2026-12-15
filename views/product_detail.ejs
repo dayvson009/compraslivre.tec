@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <title>
         <%= product.name %>
     </title>
@@ -2181,6 +2182,16 @@
                 <h1 class="pd-product-name"><%= product.name %></h1>
                 <p class="pd-product-subtitle"><%= product.licence %> - <%= product.formart || 'Digital' %></p>
 
+                <% if (typeof clientSession !== 'undefined' && clientSession) { %>
+                <form method="post" action="/cliente/favoritos/<%= product.id %>" style="margin-top:8px;">
+                    <input type="hidden" name="redirect" value="/produto/<%= product.id %>">
+                    <button type="submit" style="display:inline-flex;align-items:center;gap:6px;margin-top:6px;border:1px solid #e2e8f0;background:#fff;color:<%= isFavorite ? '#e11d48' : '#64748b' %>;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;">
+                        <i class="<%= isFavorite ? 'fa-solid' : 'fa-regular' %> fa-heart"></i>
+                        <%= isFavorite ? 'Remover dos favoritos' : 'Favoritar' %>
+                    </button>
+                </form>
+                <% } %>
+
                 <!-- Rating -->
                 <div class="pd-rating-row">
                     <div class="pd-stars">
@@ -2572,17 +2583,33 @@
         // ---- DIRECT CHECKOUT SUBMIT & TRACKING ----
         var buyForm = document.getElementById('pd-buy-form');
 
+        // navigator.sendBeacon sobrevive à navegação do submit (o fetch era cancelado)
+        function trackCheckoutClick() {
+            var payload = JSON.stringify({
+                eventType: 'clicked_checkout',
+                productId: '<%= product.id %>',
+                device: clientDevice
+            });
+            try {
+                if (navigator.sendBeacon) {
+                    var blob = new Blob([payload], { type: 'application/json' });
+                    navigator.sendBeacon('/track-event', blob);
+                } else {
+                    fetch('/track-event', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: payload,
+                        keepalive: true
+                    }).catch(function (err) { console.error('Erro ao enviar tracking:', err); });
+                }
+            } catch (err) {
+                console.error('Erro ao enviar tracking:', err);
+            }
+        }
+
         document.querySelectorAll('.pd-buy-submit').forEach(function (btn) {
             btn.addEventListener('click', function () {
-                fetch('/track-event', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        eventType: 'clicked_checkout',
-                        productId: '<%= product.id %>',
-                        device: clientDevice
-                    })
-                }).catch(function (err) { console.error('Erro ao enviar tracking:', err); });
+                trackCheckoutClick();
             });
         });
 
@@ -2612,17 +2639,7 @@
             var btn = document.getElementById('btn-comprar-trigger');
 
             // Enviar tracking event
-            try {
-                fetch('/track-event', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        eventType: 'clicked_checkout',
-                        productId: '<%= product.id %>',
-                        device: clientDevice
-                    })
-                }).catch(function(err) { console.error('Erro tracking:', err); });
-            } catch (err) {}
+            trackCheckoutClick();
 
             if (form) {
                 var devInput = document.getElementById('client-device');

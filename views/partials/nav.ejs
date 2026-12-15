@@ -69,8 +69,9 @@
 
             <!-- Direita (desktop) -->
             <div class="hidden md:flex items-center gap-1.5 shrink-0">
-                <a href="/minhas-compras" class="flex items-center gap-1.5 hover:text-white transition-colors">
-                    <i class="far fa-user text-[11px]"></i> Minhas compras
+                <a href="/cliente" class="flex items-center gap-1.5 hover:text-white transition-colors">
+                    <i class="far fa-user text-[11px]"></i>
+                    <%= (typeof clientSession !== 'undefined' && clientSession && clientSession.name) ? clientSession.name.split(' ')[0] : 'Área do cliente' %>
                 </a>
             </div>
         </div>
@@ -163,7 +164,7 @@
             </span>
             <span class="text-[10px] font-bold tracking-wide">FAVORITOS</span>
         </a>
-        <a href="/minhas-compras" data-bottom-nav="account" class="bottom-nav-item flex flex-col items-center justify-center gap-0.5 py-2">
+        <a href="/cliente" data-bottom-nav="account" class="bottom-nav-item flex flex-col items-center justify-center gap-0.5 py-2">
             <i class="far fa-user text-[17px]"></i>
             <span class="text-[10px] font-bold tracking-wide">CONTA</span>
         </a>
@@ -202,7 +203,7 @@
         let current = 'home';
         if (path === '/produtos' || path.indexOf('/produto/') === 0) {
             current = params.get('show_favorites') === 'true' ? 'favorites' : 'products';
-        } else if (path.indexOf('/minhas-compras') === 0) {
+        } else if (path.indexOf('/minhas-compras') === 0 || path.indexOf('/cliente') === 0) {
             current = 'account';
         }
         document.querySelectorAll('[data-bottom-nav]').forEach(function (el) {

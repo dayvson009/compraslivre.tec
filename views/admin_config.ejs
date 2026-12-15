@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <title>Configurações da Loja - ComprasLivre.tec</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
@@ -34,7 +35,9 @@
                 <a href="/admin/categorias" class="text-sm font-bold text-slate-500 hover:text-tech-blue transition"><i class="fas fa-tags mr-1"></i> Categorias</a>
                 <a href="/admin/configuracao" class="text-sm font-bold text-tech-blue border-b-2 border-tech-blue pb-1"><i class="fas fa-cog mr-1"></i> Configurações</a>
                 <% if (typeof userRole !== 'undefined' && userRole === 'admin') { %>
-                    <a href="/admin/lojas" class="text-sm font-bold text-slate-500 hover:text-tech-blue transition"><i class="fas fa-store mr-1"></i> Lojas & Subadmins</a>
+                    <a href="/admin/clientes" class="text-sm font-bold text-slate-500 hover:text-tech-blue transition"><i class="fas fa-users mr-1"></i> Clientes</a>
+                    <a href="/admin/saques" class="text-sm font-bold text-slate-500 hover:text-tech-blue transition"><i class="fas fa-hand-holding-usd mr-1"></i> Saques</a>
+                    <a href="/admin/tracking" class="text-sm font-bold text-slate-500 hover:text-tech-blue transition"><i class="fas fa-chart-line mr-1"></i> Dashboard Tracking</a>
                 <% } %>
             </nav>
             <div class="flex items-center gap-4">
@@ -45,24 +48,144 @@
         </div>
     </header>
 
-    <main class="max-w-4xl mx-auto px-4 py-12">
-        <div class="mb-8">
+    <main class="max-w-4xl mx-auto px-4 py-12 space-y-10">
+        <div>
             <h1 class="text-3xl font-bold text-slate-900 mb-2">Configurações da Loja</h1>
-            <p class="text-slate-500">Gerencie as credenciais da loja, integrações e personalize o banner de ofertas.</p>
+            <p class="text-slate-500">Gerencie as credenciais da loja, integrações e as imagens do banner rotativo do site.</p>
         </div>
 
-        <script>
-            const urlParams = new URLSearchParams(window.location.search);
-            if (urlParams.get('success') == '1') {
-                document.write(`
-                    <div class="bg-green-100 border-l-4 border-green-500 text-green-700 p-4 mb-8 rounded shadow-sm" role="alert">
-                        <p class="font-bold">Sucesso!</p>
-                        <p>As configurações da loja foram salvas corretamente.</p>
-                    </div>
-                `);
-            }
-        </script>
+        <% if (success === '1') { %>
+            <div class="bg-green-100 border-l-4 border-green-500 text-green-700 p-4 rounded shadow-sm" role="alert">
+                <p class="font-bold">Sucesso!</p>
+                <p>As configurações da loja foram salvas corretamente.</p>
+            </div>
+        <% } else if (success === 'banner-add') { %>
+            <div class="bg-green-100 border-l-4 border-green-500 text-green-700 p-4 rounded shadow-sm" role="alert">
+                <p class="font-bold">Banner adicionado!</p>
+                <p>As imagens do banner rotativo foram atualizadas.</p>
+            </div>
+        <% } else if (success === 'banner-del') { %>
+            <div class="bg-blue-100 border-l-4 border-blue-500 text-blue-700 p-4 rounded shadow-sm" role="alert">
+                <p class="font-bold">Banner removido!</p>
+                <p>A imagem foi removida do banner rotativo.</p>
+            </div>
+        <% } %>
 
+        <% if (error === 'banner-vazio') { %>
+            <div class="bg-amber-100 border-l-4 border-amber-500 text-amber-800 p-4 rounded shadow-sm" role="alert">
+                <p class="font-bold">Atenção</p>
+                <p>Selecione ao menos uma imagem ou informe uma URL para adicionar ao banner.</p>
+            </div>
+        <% } %>
+
+        <!-- ================= BANNER ROTATIVO (SOMENTE IMAGENS + ORDEM) ================= -->
+        <section id="banners-section" class="bg-white p-8 rounded-2xl shadow-xl border border-slate-100 space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-3">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-800 flex items-center">
+                        <i class="fas fa-images text-tech-blue mr-2"></i> Banner Rotativo (Tela Cheia 100%)
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-1">Adicione somente imagens e defina a ordem de exibição na página inicial.</p>
+                </div>
+                <span id="banner-order-status" class="hidden text-xs font-bold text-emerald-600 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
+                    <i class="fas fa-check mr-1"></i> Ordem salva
+                </span>
+            </div>
+
+            <!-- Formulário para adicionar imagem(ns) -->
+            <form action="/admin/banners" method="POST" enctype="multipart/form-data" class="bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Enviar imagem(ns) do computador</label>
+                        <input type="file" name="bannerFiles" accept="image/*" multiple
+                               class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-tech-blue hover:file:bg-blue-100">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Ou URL de imagem externa</label>
+                        <input type="text" name="imageUrl" placeholder="Ex: /images/banner_corel.png ou https://..."
+                               class="w-full px-3 py-2 border border-slate-300 bg-white rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-xs font-mono">
+                    </div>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
+                    <div class="flex-1">
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Link ao clicar no banner (opcional)</label>
+                        <input type="text" name="linkUrl" placeholder="Ex: /produtos ou /produto/MLB2026030301"
+                               class="w-full px-3 py-2 border border-slate-300 bg-white rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-xs">
+                    </div>
+                    <button type="submit" class="bg-tech-blue hover:bg-blue-700 text-white font-bold px-5 py-2.5 rounded-lg text-xs transition shadow flex items-center justify-center gap-2 shrink-0">
+                        <i class="fas fa-plus"></i> Adicionar Banner
+                    </button>
+                </div>
+            </form>
+
+            <!-- Lista de Banners com Ordenação -->
+            <div>
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-sm font-bold text-slate-700">
+                        Imagens cadastradas (<%= (banners || []).length %>)
+                    </h3>
+                    <% if (banners && banners.length > 1) { %>
+                        <span class="text-[11px] text-slate-400"><i class="fas fa-arrows-alt mr-1"></i> Arraste ou use as setas para alterar a ordem</span>
+                    <% } %>
+                </div>
+
+                <% if (banners && banners.length > 0) { %>
+                    <div id="banner-list" class="space-y-3">
+                        <% banners.forEach(function(b, index) { %>
+                            <div class="banner-item flex flex-col sm:flex-row sm:items-center gap-4 bg-white border border-slate-200 rounded-xl p-3 shadow-sm hover:border-blue-300 transition"
+                                 draggable="true" data-id="<%= b.id %>">
+                                <div class="flex items-center gap-3">
+                                    <span class="banner-drag-handle text-slate-300 hover:text-slate-600 cursor-grab select-none px-1" title="Arrastar">
+                                        <i class="fas fa-grip-vertical"></i>
+                                    </span>
+                                    <span class="banner-order-badge w-7 h-7 rounded-full bg-blue-50 text-tech-blue text-xs font-extrabold flex items-center justify-center shrink-0">
+                                        #<%= index + 1 %>
+                                    </span>
+                                    <div class="w-40 h-16 bg-slate-900 rounded-lg overflow-hidden border border-slate-200 shrink-0">
+                                        <img src="<%= getImageUrl(b.image_url) %>" alt="Banner <%= index + 1 %>" class="w-full h-full object-cover">
+                                    </div>
+                                </div>
+
+                                <div class="flex-1 min-w-0">
+                                    <p class="text-xs font-mono text-slate-600 truncate"><%= b.image_url %></p>
+                                    <% if (b.link_url) { %>
+                                        <p class="text-[11px] text-blue-600 truncate mt-0.5"><i class="fas fa-link mr-1"></i><%= b.link_url %></p>
+                                    <% } else { %>
+                                        <p class="text-[11px] text-slate-400 mt-0.5">Sem link de redirecionamento</p>
+                                    <% } %>
+                                </div>
+
+                                <div class="flex items-center justify-end gap-1.5 shrink-0">
+                                    <button type="button" onclick="moveBanner(this, -1)" title="Subir ordem"
+                                            class="w-8 h-8 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-tech-blue flex items-center justify-center transition">
+                                        <i class="fas fa-arrow-up text-xs"></i>
+                                    </button>
+                                    <button type="button" onclick="moveBanner(this, 1)" title="Descer ordem"
+                                            class="w-8 h-8 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-tech-blue flex items-center justify-center transition">
+                                        <i class="fas fa-arrow-down text-xs"></i>
+                                    </button>
+                                    <form action="/admin/banners/excluir/<%= b.id %>" method="POST" class="inline"
+                                          onsubmit="return confirm('Remover esta imagem do banner rotativo?');">
+                                        <button type="submit" title="Remover banner"
+                                                class="w-8 h-8 rounded-lg border border-red-200 bg-red-50 text-red-500 hover:bg-red-100 flex items-center justify-center transition">
+                                            <i class="fas fa-trash text-xs"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        <% }); %>
+                    </div>
+                <% } else { %>
+                    <div class="border-2 border-dashed border-slate-200 rounded-xl p-8 text-center text-slate-400">
+                        <i class="fas fa-image text-3xl mb-2 block"></i>
+                        <p class="text-sm font-semibold text-slate-500">Nenhuma imagem de banner cadastrada ainda.</p>
+                        <p class="text-xs mt-1">Envie imagens acima para exibir o banner rotativo em tela cheia na página inicial.</p>
+                    </div>
+                <% } %>
+            </div>
+        </section>
+
+        <!-- ================= CONFIGURAÇÕES DA LOJA ================= -->
         <form action="/admin/configuracao" method="POST" enctype="multipart/form-data" class="space-y-8 bg-white p-8 rounded-2xl shadow-xl border border-slate-100">
             
             <!-- Configurações Gerais -->
@@ -108,8 +231,8 @@
                         </script>
                     </div>
                     <div>
-                        <label class="block text-sm font-bold text-slate-700 mb-1">Mercado Pago Access Token *</label>
-                        <input type="text" name="mpAccessToken" value="<%= store.mp_access_token %>" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-sm font-mono">
+                        <label class="block text-sm font-bold text-slate-700 mb-1">Mercado Pago Access Token</label>
+                        <input type="text" name="mpAccessToken" value="<%= store.mp_access_token %>" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-sm font-mono">
                     </div>
                 </div>
             </div>
@@ -129,55 +252,6 @@
                 </div>
             </div>
 
-            <!-- Configurações do Banner de Ofertas -->
-            <div>
-                <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center border-b pb-2"><i class="fas fa-image text-tech-blue mr-2"></i> Banner de Ofertas (Página /produtos)</h2>
-                <div class="grid grid-cols-1 gap-6">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div>
-                            <label class="block text-sm font-bold text-slate-700 mb-1">Produto em Destaque *</label>
-                            <select name="bannerProductId" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-sm bg-white">
-                                <option value="">Selecione um produto</option>
-                                <% if(typeof products !== 'undefined' && products.length > 0) { %>
-                                    <% products.forEach(function(p) { %>
-                                        <option value="<%= p.id %>" <%= store.banner_product_id === p.id ? 'selected' : '' %>><%= p.name %> (R$ <%= p.price %>)</option>
-                                    <% }); %>
-                                <% } %>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-bold text-slate-700 mb-1">Horas do Cronômetro (Timer)</label>
-                            <input type="number" name="bannerTimerHours" value="<%= store.banner_timer_hours || 8 %>" min="1" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-sm">
-                        </div>
-                    </div>
-                    
-                    <div>
-                        <label class="block text-sm font-bold text-slate-700 mb-1">Título do Banner</label>
-                        <input type="text" name="bannerTitle" value="<%= store.banner_title || '' %>" placeholder="Deixe em branco para usar o nome do produto" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-sm">
-                    </div>
-                    
-                    <div>
-                        <label class="block text-sm font-bold text-slate-700 mb-1">Subtítulo do Banner</label>
-                        <input type="text" name="bannerSubtitle" value="<%= store.banner_subtitle || '' %>" placeholder="Ex: Licença vitalícia • Ativação original" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-sm">
-                    </div>
-                    
-                    <div>
-                        <label class="block text-sm font-bold text-slate-700 mb-2">Imagem de Fundo do Banner (Background)</label>
-                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-col md:flex-row items-center gap-4">
-                            <% if (store.banner_background_image) { %>
-                                <div class="w-32 h-20 bg-slate-800 rounded-lg border overflow-hidden flex items-center justify-center p-1">
-                                    <img src="<%= store.banner_background_image %>" class="max-w-full max-h-full object-contain">
-                                </div>
-                            <% } %>
-                            <div class="flex-grow space-y-2 w-full">
-                                <input type="file" name="bannerImageFile" accept="image/*" class="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-tech-blue hover:file:bg-blue-100">
-                                <input type="text" name="bannerBackgroundImage" value="<%= store.banner_background_image || '' %>" placeholder="Ou digite o caminho da imagem externa (Ex: /images/banner_corel.png)" class="w-full px-3 py-1.5 border rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-xs font-mono">
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
             <div class="pt-6 border-t border-slate-200">
                 <button type="submit" class="w-full bg-tech-blue hover:bg-blue-700 text-white font-bold py-4 rounded-xl text-lg transition shadow-lg flex justify-center items-center gap-2">
                     <i class="fas fa-save"></i> Salvar Configurações
@@ -185,5 +259,84 @@
             </div>
         </form>
     </main>
+
+    <script>
+        (function () {
+            const list = document.getElementById('banner-list');
+            if (!list) return;
+
+            let draggedItem = null;
+
+            function refreshBadgesAndSave() {
+                const items = Array.from(list.querySelectorAll('.banner-item'));
+                const ids = [];
+                items.forEach((el, idx) => {
+                    const badge = el.querySelector('.banner-order-badge');
+                    if (badge) badge.textContent = '#' + (idx + 1);
+                    ids.push(el.getAttribute('data-id'));
+                });
+
+                fetch('/admin/banners/reordenar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ids })
+                })
+                .then(r => r.json())
+                .then(data => {
+                    if (data && data.success) {
+                        const status = document.getElementById('banner-order-status');
+                        if (status) {
+                            status.classList.remove('hidden');
+                            clearTimeout(window.__bannerStatusTimer);
+                            window.__bannerStatusTimer = setTimeout(() => status.classList.add('hidden'), 2200);
+                        }
+                    }
+                })
+                .catch(err => console.error('Erro ao salvar ordem dos banners:', err));
+            }
+
+            window.moveBanner = function (btn, delta) {
+                const item = btn.closest('.banner-item');
+                if (!item) return;
+                if (delta < 0 && item.previousElementSibling) {
+                    list.insertBefore(item, item.previousElementSibling);
+                    refreshBadgesAndSave();
+                } else if (delta > 0 && item.nextElementSibling) {
+                    list.insertBefore(item.nextElementSibling, item);
+                    refreshBadgesAndSave();
+                }
+            };
+
+            list.addEventListener('dragstart', function (e) {
+                const item = e.target.closest('.banner-item');
+                if (!item) return;
+                draggedItem = item;
+                item.classList.add('opacity-50');
+            });
+
+            list.addEventListener('dragend', function () {
+                if (draggedItem) draggedItem.classList.remove('opacity-50');
+                draggedItem = null;
+            });
+
+            list.addEventListener('dragover', function (e) {
+                e.preventDefault();
+                const target = e.target.closest('.banner-item');
+                if (!target || !draggedItem || target === draggedItem) return;
+                const rect = target.getBoundingClientRect();
+                const after = (e.clientY - rect.top) > (rect.height / 2);
+                if (after) {
+                    list.insertBefore(draggedItem, target.nextElementSibling);
+                } else {
+                    list.insertBefore(draggedItem, target);
+                }
+            });
+
+            list.addEventListener('drop', function (e) {
+                e.preventDefault();
+                refreshBadgesAndSave();
+            });
+        })();
+    </script>
 </body>
 </html>

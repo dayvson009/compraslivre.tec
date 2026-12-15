@@ -1,0 +1,160 @@
+<%- include('partials/cliente_top', { active: 'indique', title: 'Indique e ganhe' }) %>
+
+<div class="grid lg:grid-cols-3 gap-5">
+    <div class="cl-card p-6 md:p-8 lg:col-span-2 relative overflow-hidden">
+        <div class="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-blue-50"></div>
+        <div class="relative">
+            <div class="text-[10px] uppercase tracking-[0.18em] font-extrabold text-blue-600">Programa de afiliados ComprasLivre</div>
+            <span class="inline-flex items-center gap-2 mt-3 text-[10px] font-extrabold text-slate-500 bg-slate-50 border border-slate-200 px-3 py-1 rounded-full"><i class="fas fa-gift text-blue-500"></i> Participação gratuita</span>
+            <h1 class="text-3xl md:text-4xl font-extrabold text-slate-900 mt-4 leading-tight">Sua recomendação<br><span class="text-blue-600">pode valer uma comissão.</span></h1>
+            <p class="text-sm text-slate-500 mt-4 max-w-xl leading-relaxed">Indique produtos que fazem sentido para seu público. Compartilhe seu link exclusivo e acompanhe cada comissão na sua conta: <strong class="text-slate-700"><%= Number(cliente.commission_rate) || 20 %>% de cada venda aprovada</strong>, com liberação automática para saque.</p>
+
+            <div class="flex flex-wrap gap-2 mt-5">
+                <span class="text-[10px] font-bold text-slate-600 border border-slate-200 bg-white px-3 py-1.5 rounded-lg">Sem estoque</span>
+                <span class="text-[10px] font-bold text-slate-600 border border-slate-200 bg-white px-3 py-1.5 rounded-lg">Link próprio</span>
+                <span class="text-[10px] font-bold text-slate-600 border border-slate-200 bg-white px-3 py-1.5 rounded-lg">Produtos oficiais</span>
+                <span class="text-[10px] font-bold text-slate-600 border border-slate-200 bg-white px-3 py-1.5 rounded-lg">Recebimento via Pix</span>
+            </div>
+
+            <div class="mt-6 bg-slate-50 border border-slate-200 rounded-xl p-4">
+                <div class="text-[10px] uppercase font-extrabold text-slate-400 mb-2">Seu link exclusivo</div>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <input type="text" readonly value="<%= referralUrl %>" id="referral-input" class="flex-1 bg-white border border-slate-200 rounded-lg px-3 py-2.5 text-xs font-mono text-slate-600 outline-none">
+                    <button type="button" onclick="copyReferralLink()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold px-4 py-2.5 rounded-lg transition whitespace-nowrap"><i class="fas fa-copy mr-1"></i> Copiar link</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="cl-card p-6">
+        <div class="text-[10px] uppercase tracking-[0.18em] font-extrabold text-slate-400">Comece pela sua conta</div>
+        <h2 class="text-xl font-extrabold text-slate-800 mt-1">Falta pouco para começar.</h2>
+        <p class="text-xs text-slate-500 mt-2">Confira os requisitos para liberar seus links.</p>
+        <div class="mt-5 space-y-3">
+            <div class="flex items-center gap-3 text-sm">
+                <i class="fas fa-circle-check text-emerald-500"></i>
+                <span class="font-semibold text-slate-700">Cadastro de cliente ativo</span>
+            </div>
+            <% if (summary.salesCount > 0) { %>
+                <div class="flex items-center gap-3 text-sm">
+                    <i class="fas fa-circle-check text-emerald-500"></i>
+                    <span class="font-semibold text-slate-700">Primeira venda aprovada</span>
+                </div>
+            <% } else { %>
+                <div class="flex items-center gap-3 text-sm">
+                    <i class="fa-regular fa-circle text-amber-500"></i>
+                    <span class="font-semibold text-slate-600">É necessário ter uma venda aprovada</span>
+                </div>
+            <% } %>
+            <div class="flex items-center gap-3 text-sm">
+                <i class="fas fa-circle-check text-emerald-500"></i>
+                <span class="font-semibold text-slate-700">Programa aberto para participação</span>
+            </div>
+        </div>
+        <a href="/produtos" class="block text-center mt-6 bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold py-3 rounded-lg transition">Conhecer os produtos</a>
+        <p class="text-[10px] text-slate-400 mt-2 leading-relaxed">Depois da primeira venda aprovada, suas comissões ficam disponíveis para saque.</p>
+    </div>
+</div>
+
+<div class="cl-card p-6 md:p-7">
+    <div class="text-[10px] uppercase tracking-[0.18em] font-extrabold text-blue-600">Primeiros passos</div>
+    <h2 class="text-xl font-extrabold text-slate-800 mt-1">Como funciona depois do cadastro?</h2>
+    <p class="text-sm text-slate-500 mt-1">Você compartilha seu link, acompanha as vendas e solicita o saque das comissões.</p>
+    <div class="grid md:grid-cols-3 gap-4 mt-5">
+        <div class="border border-slate-100 rounded-xl p-5">
+            <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center text-xs font-extrabold">01</div>
+            <h3 class="text-sm font-extrabold text-slate-800 mt-3">Ative sua participação</h3>
+            <p class="text-xs text-slate-500 mt-1 leading-relaxed">Sua conta já está ativa. É só começar a divulgar seu link exclusivo.</p>
+        </div>
+        <div class="border border-slate-100 rounded-xl p-5">
+            <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center text-xs font-extrabold">02</div>
+            <h3 class="text-sm font-extrabold text-slate-800 mt-3">Escolha e compartilhe</h3>
+            <p class="text-xs text-slate-500 mt-1 leading-relaxed">Divulgue produtos do catálogo com o seu link. Toda venda fica vinculada a você.</p>
+        </div>
+        <div class="border border-slate-100 rounded-xl p-5">
+            <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center text-xs font-extrabold">03</div>
+            <h3 class="text-sm font-extrabold text-slate-800 mt-3">Acompanhe seus ganhos</h3>
+            <p class="text-xs text-slate-500 mt-1 leading-relaxed">Após cada venda aprovada, a comissão entra no seu saldo e pode ser sacada via Pix.</p>
+        </div>
+    </div>
+</div>
+
+<div class="cl-card p-6 md:p-7">
+    <div class="text-[10px] uppercase tracking-[0.18em] font-extrabold text-blue-600">Condições atuais do programa</div>
+    <h2 class="text-xl font-extrabold text-slate-800 mt-1">Saiba quando sua indicação gera valor.</h2>
+    <div class="grid md:grid-cols-3 gap-4 mt-5">
+        <div class="border border-slate-100 rounded-xl p-5">
+            <div class="text-[10px] uppercase font-bold text-slate-400">Comissão por venda</div>
+            <div class="text-2xl font-extrabold text-slate-800 mt-1"><%= Number(cliente.commission_rate) || 20 %>%</div>
+            <p class="text-[11px] text-slate-400 mt-1">Calculada sobre o valor pago pelo cliente.</p>
+        </div>
+        <div class="border border-slate-100 rounded-xl p-5">
+            <div class="text-[10px] uppercase font-bold text-slate-400">Liberação</div>
+            <div class="text-2xl font-extrabold text-slate-800 mt-1">Imediata</div>
+            <p class="text-[11px] text-slate-400 mt-1">Assim que o pagamento é aprovado.</p>
+        </div>
+        <div class="border border-slate-100 rounded-xl p-5">
+            <div class="text-[10px] uppercase font-bold text-slate-400">Mínimo para saque</div>
+            <div class="text-2xl font-extrabold text-slate-800 mt-1">R$ 10,00</div>
+            <p class="text-[11px] text-slate-400 mt-1">Saldo liberado e chave Pix própria.</p>
+        </div>
+    </div>
+</div>
+
+<div class="cl-card p-6 md:p-7">
+    <div class="text-[10px] uppercase tracking-[0.18em] font-extrabold text-blue-600">Transparência em cada etapa</div>
+    <h2 class="text-xl font-extrabold text-slate-800 mt-1">Regras de participação</h2>
+    <p class="text-sm text-slate-500 mt-1">Leia as condições para divulgar produtos, acompanhar suas comissões e solicitar saques.</p>
+    <div class="mt-5 divide-y divide-slate-100 border border-slate-100 rounded-xl overflow-hidden">
+        <details class="group bg-white">
+            <summary class="flex items-center justify-between gap-4 cursor-pointer list-none px-5 py-4 hover:bg-slate-50 transition">
+                <span class="text-xs sm:text-sm font-extrabold text-slate-800"><span class="text-blue-600 font-mono mr-2">01</span> Quem pode participar</span>
+                <i class="fas fa-plus text-xs text-slate-400 group-open:rotate-45 transition-transform"></i>
+            </summary>
+            <p class="px-5 pb-4 text-xs text-slate-500 leading-relaxed">Todo cliente ativo cadastrado na plataforma recebe seu próprio subdomínio/link de indicação e já pode divulgar todos os produtos do catálogo.</p>
+        </details>
+        <details class="group bg-white">
+            <summary class="flex items-center justify-between gap-4 cursor-pointer list-none px-5 py-4 hover:bg-slate-50 transition">
+                <span class="text-xs sm:text-sm font-extrabold text-slate-800"><span class="text-blue-600 font-mono mr-2">02</span> Links e atribuição da indicação</span>
+                <i class="fas fa-plus text-xs text-slate-400 group-open:rotate-45 transition-transform"></i>
+            </summary>
+            <p class="px-5 pb-4 text-xs text-slate-500 leading-relaxed">Sempre que um comprador acessar a loja pelo seu link exclusivo e finalizar o pagamento, a venda é vinculada automaticamente à sua conta.</p>
+        </details>
+        <details class="group bg-white">
+            <summary class="flex items-center justify-between gap-4 cursor-pointer list-none px-5 py-4 hover:bg-slate-50 transition">
+                <span class="text-xs sm:text-sm font-extrabold text-slate-800"><span class="text-blue-600 font-mono mr-2">03</span> Cálculo da comissão e vendas válidas</span>
+                <i class="fas fa-plus text-xs text-slate-400 group-open:rotate-45 transition-transform"></i>
+            </summary>
+            <p class="px-5 pb-4 text-xs text-slate-500 leading-relaxed">Você recebe <%= Number(cliente.commission_rate) || 20 %>% sobre o valor líquido pago em cada venda aprovada (Pix ou Cartão). O valor fica disponível imediatamente no seu saldo.</p>
+        </details>
+        <details class="group bg-white">
+            <summary class="flex items-center justify-between gap-4 cursor-pointer list-none px-5 py-4 hover:bg-slate-50 transition">
+                <span class="text-xs sm:text-sm font-extrabold text-slate-800"><span class="text-blue-600 font-mono mr-2">04</span> Solicitação de saques via Pix</span>
+                <i class="fas fa-plus text-xs text-slate-400 group-open:rotate-45 transition-transform"></i>
+            </summary>
+            <p class="px-5 pb-4 text-xs text-slate-500 leading-relaxed">Os pagamentos das vendas são processados diretamente pela plataforma e você solicita o saque do seu saldo acumulado em Saldo e extrato informando sua chave Pix.</p>
+        </details>
+    </div>
+</div>
+
+<script>
+    function copyReferralLink() {
+        const input = document.getElementById('referral-input');
+        if (!input) return;
+        input.select();
+        input.setSelectionRange(0, 99999);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(input.value).then(function () {
+                alert('Link copiado!');
+            }).catch(function () {
+                document.execCommand('copy');
+                alert('Link copiado!');
+            });
+        } else {
+            document.execCommand('copy');
+            alert('Link copiado!');
+        }
+    }
+</script>
+
+<%- include('partials/cliente_bottom') %>

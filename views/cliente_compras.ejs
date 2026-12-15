@@ -1,0 +1,106 @@
+<%- include('partials/cliente_top', { active: 'compras', title: 'Minhas compras' }) %>
+
+<div class="cl-card p-6 md:p-7">
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+            <div class="text-[10px] uppercase tracking-[0.18em] font-extrabold text-blue-600">Pedidos e vendas</div>
+            <h1 class="text-2xl md:text-3xl font-extrabold text-slate-900 mt-1">Minhas compras</h1>
+            <p class="text-sm text-slate-500 mt-1">Vendas atribuídas ao seu link. A comissão é liberada após o pagamento aprovado.</p>
+        </div>
+        <a href="/" class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold px-4 py-2.5 rounded-lg shadow-md shadow-blue-600/20 transition"><i class="fas fa-store"></i> Continuar vendendo</a>
+    </div>
+
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-6">
+        <div class="border border-slate-100 rounded-xl p-4">
+            <div class="text-[10px] uppercase font-bold text-slate-400">Vendas pagas</div>
+            <div class="text-xl font-extrabold text-emerald-600 mt-1"><%= summary.salesCount %></div>
+        </div>
+        <div class="border border-slate-100 rounded-xl p-4">
+            <div class="text-[10px] uppercase font-bold text-slate-400">Total vendido</div>
+            <div class="text-xl font-extrabold text-slate-800 mt-1"><%= formatBRL(summary.revenueCents) %></div>
+        </div>
+        <div class="border border-slate-100 rounded-xl p-4">
+            <div class="text-[10px] uppercase font-bold text-slate-400">Comissões</div>
+            <div class="text-xl font-extrabold text-indigo-600 mt-1"><%= formatBRL(summary.totalCommission) %></div>
+        </div>
+        <div class="border border-slate-100 rounded-xl p-4">
+            <div class="text-[10px] uppercase font-bold text-slate-400">Saldo disponível</div>
+            <div class="text-xl font-extrabold text-emerald-600 mt-1"><%= formatBRL(summary.available) %></div>
+        </div>
+    </div>
+</div>
+
+<div class="cl-card overflow-hidden">
+    <div class="p-5 border-b border-slate-100 flex items-center justify-between gap-3">
+        <h2 class="text-lg font-extrabold text-slate-800"><i class="fas fa-bag-shopping text-blue-600 mr-2"></i> Histórico de vendas</h2>
+        <span class="text-xs font-bold text-slate-400"><%= purchases.length %> registro(s)</span>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse min-w-[760px]">
+            <thead>
+                <tr class="bg-slate-50 text-slate-500 text-[10px] uppercase tracking-wider border-b">
+                    <th class="p-4 font-bold">Data</th>
+                    <th class="p-4 font-bold">Produto</th>
+                    <th class="p-4 font-bold">Cliente</th>
+                    <th class="p-4 font-bold text-center">Pagamento</th>
+                    <th class="p-4 font-bold text-right">Valor</th>
+                    <th class="p-4 font-bold text-right">Comissão</th>
+                    <th class="p-4 font-bold text-center">Status</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-sm">
+                <% if (purchases && purchases.length > 0) { %>
+                    <% purchases.forEach(function(sale) { %>
+                        <%
+                            const paid = sale.status === 'paid';
+                            const saleCents = (Number(sale.amount) || 0) - (sale.payment_method === 'pix' ? (Number(sale.discount_cents) || 0) : 0);
+                            const commissionCents = paid ? Math.round(saleCents * ((Number(cliente.commission_rate) || 20) / 100)) : 0;
+                        %>
+                        <tr class="hover:bg-slate-50/60">
+                            <td class="p-4 text-xs text-slate-500 whitespace-nowrap">
+                                <%= new Date(sale.created_at).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) %>
+                                <div class="text-[10px] text-slate-400"><%= new Date(sale.created_at).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }) %></div>
+                            </td>
+                            <td class="p-4">
+                                <div class="font-bold text-slate-800 max-w-[280px] truncate"><%= sale.product_name || 'Produto' %></div>
+                            </td>
+                            <td class="p-4 text-xs text-slate-500"><%= sale.email || '—' %></td>
+                            <td class="p-4 text-center">
+                                <% if (sale.payment_method === 'pix') { %>
+                                    <span class="px-2 py-1 rounded-full bg-emerald-50 text-emerald-600 text-[10px] font-bold"><i class="fas fa-qrcode mr-1"></i> Pix</span>
+                                <% } else { %>
+                                    <span class="px-2 py-1 rounded-full bg-blue-50 text-blue-600 text-[10px] font-bold"><i class="fas fa-credit-card mr-1"></i> Cartão</span>
+                                <% } %>
+                            </td>
+                            <td class="p-4 text-right font-extrabold text-slate-800 whitespace-nowrap"><%= formatBRL(saleCents) %></td>
+                            <td class="p-4 text-right font-extrabold whitespace-nowrap <%= paid ? 'text-emerald-600' : 'text-slate-300' %>">
+                                <%= paid ? '+ ' + formatBRL(commissionCents) : '—' %>
+                            </td>
+                            <td class="p-4 text-center">
+                                <% if (paid) { %>
+                                    <span class="px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold"><i class="fas fa-check mr-1"></i> Pago</span>
+                                <% } else if (sale.status === 'pending') { %>
+                                    <span class="px-2 py-1 rounded-full bg-amber-50 text-amber-700 text-[10px] font-bold"><i class="fas fa-clock mr-1"></i> Pendente</span>
+                                <% } else { %>
+                                    <span class="px-2 py-1 rounded-full bg-red-50 text-red-700 text-[10px] font-bold"><%= sale.status %></span>
+                                <% } %>
+                            </td>
+                        </tr>
+                    <% }); %>
+                <% } else { %>
+                    <tr>
+                        <td colspan="7" class="p-12 text-center">
+                            <div class="w-14 h-14 rounded-full bg-blue-50 text-blue-500 flex items-center justify-center mx-auto mb-3"><i class="fas fa-bag-shopping text-xl"></i></div>
+                            <p class="text-sm font-extrabold text-slate-600">Nenhuma venda registrada ainda</p>
+                            <p class="text-xs text-slate-400 mt-1">Compartilhe seu link de indicação para começar.</p>
+                            <a href="/cliente/indique" class="inline-flex items-center gap-2 mt-4 bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold px-4 py-2.5 rounded-lg transition"><i class="fas fa-link"></i> Ver meu link</a>
+                        </td>
+                    </tr>
+                <% } %>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<%- include('partials/cliente_bottom') %>

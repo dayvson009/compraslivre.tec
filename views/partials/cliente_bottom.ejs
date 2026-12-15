@@ -1,0 +1,19 @@
+        </main>
+    </div>
+</div>
+<script>
+    function toggleClientSidebar(show) {
+        const sidebar = document.getElementById('cl-sidebar');
+        const overlay = document.getElementById('cl-overlay');
+        if (!sidebar || !overlay) return;
+        if (show) {
+            sidebar.classList.remove('-translate-x-full');
+            overlay.classList.remove('hidden');
+        } else {
+            sidebar.classList.add('-translate-x-full');
+            overlay.classList.add('hidden');
+        }
+    }
+</script>
+</body>
+</html>

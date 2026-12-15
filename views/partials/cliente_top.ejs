@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %> - Área do Cliente | ComprasLivre.tec</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { background: #eef2f7; }
+        .cl-nav-link { display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:10px; font-size:13px; font-weight:700; color:#64748b; transition:all .15s ease; }
+        .cl-nav-link:hover { background:#f1f5f9; color:#2563eb; }
+        .cl-nav-link.active { background:#eff6ff; color:#2563eb; }
+        .cl-nav-link.active i { color:#2563eb; }
+        .cl-nav-link i { width:16px; text-align:center; color:#94a3b8; font-size:13px; }
+        .cl-card { background:#fff; border:1px solid #e8eef5; border-radius:14px; box-shadow:0 1px 2px rgba(15,23,42,.03); }
+    </style>
+</head>
+<body class="text-slate-800 font-sans antialiased">
+<div class="min-h-screen flex">
+    <div id="cl-overlay" class="fixed inset-0 bg-slate-900/50 z-40 hidden lg:hidden" onclick="toggleClientSidebar(false)"></div>
+
+    <aside id="cl-sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-[272px] bg-white border-r border-slate-200 flex flex-col -translate-x-full lg:translate-x-0 transition-transform duration-200">
+        <div class="px-5 h-16 flex items-center gap-2 border-b border-slate-100 shrink-0">
+            <i class="fas fa-microchip text-blue-600 text-xl"></i>
+            <div class="leading-tight">
+                <div class="font-extrabold text-[17px] text-slate-900 tracking-tight">ComprasLivre<span class="text-blue-600">.tec</span></div>
+                <div class="text-[9px] uppercase tracking-[0.18em] text-slate-400 font-bold">Área do cliente</div>
+            </div>
+        </div>
+
+        <div class="flex-1 overflow-y-auto px-4 py-4">
+            <!-- Cartão do cliente -->
+            <a href="/cliente/dados" class="flex items-center gap-3 p-3 rounded-xl border border-slate-100 bg-slate-50/70 hover:bg-slate-50 transition">
+                <div class="w-11 h-11 rounded-full bg-gradient-to-br from-blue-600 to-indigo-500 text-white flex items-center justify-center font-extrabold text-sm shrink-0">
+                    <%= (cliente.name || '?').split(' ').filter(Boolean).slice(0,2).map(function(n){ return n.charAt(0).toUpperCase(); }).join('') %>
+                </div>
+                <div class="min-w-0">
+                    <div class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Bem-vindo(a)</div>
+                    <div class="text-sm font-extrabold text-slate-800 truncate"><%= cliente.name %></div>
+                    <div class="text-[10px] text-emerald-600 font-bold flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span> Conta verificada</div>
+                </div>
+            </a>
+
+            <!-- Atalho principal -->
+            <a href="/cliente/compras" class="mt-3 flex items-center gap-3 p-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/20 hover:from-blue-700 hover:to-indigo-700 transition">
+                <div class="w-9 h-9 rounded-lg bg-white/15 flex items-center justify-center"><i class="fas fa-bag-shopping"></i></div>
+                <div class="flex-1">
+                    <div class="text-sm font-extrabold">Minhas compras</div>
+                    <div class="text-[10px] text-blue-100">Pedidos, vendas e detalhes</div>
+                </div>
+                <i class="fas fa-chevron-right text-[10px] text-blue-100"></i>
+            </a>
+
+            <a href="https://wa.me/5581985315669" target="_blank" class="mt-2 flex items-center gap-3 p-3 rounded-xl border border-slate-100 hover:bg-slate-50 transition">
+                <div class="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center"><i class="fas fa-headset"></i></div>
+                <div class="flex-1">
+                    <div class="text-sm font-extrabold text-slate-700">Atendimento</div>
+                    <div class="text-[10px] text-slate-400">Suporte da plataforma</div>
+                </div>
+                <i class="fas fa-chevron-right text-[10px] text-slate-300"></i>
+            </a>
+
+            <%
+                const menu = [
+                    { section: 'Principal' },
+                    { key: 'visao', label: 'Visão geral', icon: 'fa-gauge-high', href: '/cliente' },
+                    { key: 'compras', label: 'Minhas compras', icon: 'fa-bag-shopping', href: '/cliente/compras' },
+                    { key: 'favoritos', label: 'Favoritos', icon: 'fa-heart', href: '/cliente/favoritos' },
+                    { section: 'Afiliados' },
+                    { key: 'indique', label: 'Indique e ganhe', icon: 'fa-link', href: '/cliente/indique' },
+                    { section: 'Conta' },
+                    { key: 'saldo', label: 'Saldo e extrato', icon: 'fa-wallet', href: '/cliente/saldo' },
+                    { key: 'senha', label: 'Alterar senha', icon: 'fa-lock', href: '/cliente/senha' },
+                    { key: 'dados', label: 'Dados e segurança', icon: 'fa-user-shield', href: '/cliente/dados' }
+                ];
+            %>
+            <nav class="mt-5 space-y-1">
+                <% menu.forEach(function(item) { %>
+                    <% if (item.section) { %>
+                        <div class="px-3 pt-4 pb-1 text-[9px] uppercase tracking-[0.18em] font-extrabold text-slate-400"><%= item.section %></div>
+                    <% } else { %>
+                        <a href="<%= item.href %>" class="cl-nav-link <%= active === item.key ? 'active' : '' %>">
+                            <i class="fas <%= item.icon %>"></i>
+                            <span><%= item.label %></span>
+                        </a>
+                    <% } %>
+                <% }); %>
+            </nav>
+        </div>
+
+        <div class="p-4 border-t border-slate-100 space-y-2 shrink-0">
+            <a href="/" class="flex items-center justify-center gap-2 w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-sm font-extrabold py-2.5 rounded-xl shadow-md shadow-blue-600/20 transition">
+                <i class="fas fa-store"></i> Voltar à loja
+            </a>
+            <a href="/cliente/logout" class="flex items-center justify-center gap-2 w-full text-slate-500 hover:text-red-600 text-xs font-bold py-2 transition">
+                <i class="fas fa-arrow-right-from-bracket"></i> Sair da conta
+            </a>
+        </div>
+    </aside>
+
+    <div class="flex-1 min-w-0">
+        <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+            <div class="h-16 px-4 md:px-8 flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3 min-w-0">
+                    <button type="button" onclick="toggleClientSidebar(true)" class="lg:hidden w-9 h-9 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 flex items-center justify-center">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                    <div class="min-w-0">
+                        <div class="text-[10px] uppercase tracking-[0.16em] font-extrabold text-slate-400">Área do cliente</div>
+                        <div class="text-base md:text-lg font-extrabold text-slate-800 truncate"><%= title %></div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <a href="/" class="hidden sm:inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 transition"><i class="fas fa-house text-blue-600"></i> Início</a>
+                    <a href="/cliente/dados" class="hidden sm:inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 transition"><i class="fas fa-shield-halved text-blue-600"></i> Segurança</a>
+                    <a href="/cliente/compras" class="w-9 h-9 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 flex items-center justify-center relative">
+                        <i class="fas fa-bell"></i>
+                    </a>
+                    <a href="/cliente/dados" class="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 transition">
+                        <div class="w-7 h-7 rounded-full bg-gradient-to-br from-blue-600 to-indigo-500 text-white flex items-center justify-center text-[10px] font-extrabold">
+                            <%= (cliente.name || '?').split(' ').filter(Boolean).slice(0,2).map(function(n){ return n.charAt(0).toUpperCase(); }).join('') %>
+                        </div>
+                        <div class="hidden md:block leading-tight">
+                            <div class="text-[9px] text-slate-400 font-bold">Minha conta</div>
+                            <div class="text-[11px] font-extrabold text-slate-700 max-w-[110px] truncate"><%= cliente.name.split(' ')[0] %></div>
+                        </div>
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <main class="p-4 md:p-8 max-w-[1400px] mx-auto space-y-6">

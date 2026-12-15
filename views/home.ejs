@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <title><%= (locals.store && store.name) ? store.name : 'Compras Livre Tec' %> - Softwares originais com entrega imediata</title>
     <meta name="description" content="Loja de softwares originais com licença vitalícia, entrega imediata por e-mail e suporte técnico especializado via WhatsApp.">
     <script src="https://cdn.tailwindcss.com"></script>
@@ -64,6 +65,7 @@
         const allProducts = typeof products !== 'undefined' ? products : [];
         const storeCategories = typeof categories !== 'undefined' ? categories : [];
         const dealProducts = typeof deals !== 'undefined' ? deals : [];
+        const bannerList = typeof banners !== 'undefined' && Array.isArray(banners) ? banners : [];
         const fmt = v => Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         const off = p => (Number(p.priceBefore) > Number(p.price)) ? Math.round((1 - p.price / p.priceBefore) * 100) : 0;
         const shortText = (p) => {
@@ -99,14 +101,40 @@
 
     <main class="pb-4">
 
-        <!-- ================= BANNER DE DESTAQUE ================= -->
-        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5">
+        <!-- ================= BANNER ROTATIVO (100% LARGURA) ================= -->
+        <% if (bannerList.length > 0) { %>
+        <section class="w-full relative overflow-hidden bg-slate-900">
+            <div id="hero-track" class="flex w-full overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar">
+                <% bannerList.forEach((b, idx) => { %>
+                    <div class="hero-slide w-full shrink-0 relative">
+                        <% if (b.link_url) { %><a href="<%= b.link_url %>" class="block w-full"><% } %>
+                            <img src="<%= getImageUrl(b.image_url) %>" alt="Banner <%= idx + 1 %>"
+                                 class="w-full h-auto max-h-[560px] object-cover object-center block">
+                        <% if (b.link_url) { %></a><% } %>
+                    </div>
+                <% }) %>
+            </div>
+
+            <% if (bannerList.length > 1) { %>
+                <button type="button" id="hero-prev" aria-label="Banner anterior"
+                        class="absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 z-20 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-slate-900/55 hover:bg-slate-900/80 text-white backdrop-blur flex items-center justify-center shadow-lg transition cursor-pointer">
+                    <i class="fas fa-chevron-left text-xs sm:text-sm"></i>
+                </button>
+                <button type="button" id="hero-next" aria-label="Próximo banner"
+                        class="absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 z-20 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-slate-900/55 hover:bg-slate-900/80 text-white backdrop-blur flex items-center justify-center shadow-lg transition cursor-pointer">
+                    <i class="fas fa-chevron-right text-xs sm:text-sm"></i>
+                </button>
+                <div id="hero-dots" class="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 bg-slate-900/35 backdrop-blur px-3 py-1.5 rounded-full"></div>
+            <% } %>
+        </section>
+        <% } else { %>
+        <section class="w-full">
             <% if (heroProduct) { const p = heroProduct; %>
-            <div class="relative overflow-hidden rounded-3xl bg-slate-900 text-white shadow-xl shadow-slate-900/10">
+            <div class="relative overflow-hidden bg-slate-900 text-white shadow-xl shadow-slate-900/10">
                 <div class="absolute inset-0 bg-gradient-to-br from-slate-900 via-slate-900 to-blue-950"></div>
                 <div class="absolute -right-24 -top-28 w-72 h-72 sm:w-96 sm:h-96 bg-blue-500/25 rounded-full blur-3xl pointer-events-none"></div>
 
-                <div class="relative z-10 grid md:grid-cols-2 gap-6 sm:gap-8 items-center px-5 py-7 sm:px-10 sm:py-10">
+                <div class="max-w-7xl mx-auto relative z-10 grid md:grid-cols-2 gap-6 sm:gap-8 items-center px-5 py-7 sm:px-10 sm:py-10">
                     <div class="text-center md:text-left">
                         <% if (off(p) > 0) { %>
                             <span class="inline-flex items-center gap-1.5 bg-rose-500 text-white font-black px-3 py-1 rounded-full text-[10px] uppercase tracking-wider mb-3">
@@ -154,7 +182,7 @@
                     <div class="flex justify-center md:justify-end">
                         <div class="relative">
                             <div class="absolute inset-0 bg-emerald-400/20 rounded-full blur-2xl"></div>
-                            <a href="/produto/<%= p.id %>" class="relative block bg-white rounded-3xl p-5 sm:p-7 w-40 h-40 sm:w-52 sm:h-52 items-center justify-center shadow-2xl">
+                            <a href="/produto/<%= p.id %>" class="relative flex bg-white rounded-3xl p-5 sm:p-7 w-40 h-40 sm:w-52 sm:h-52 items-center justify-center shadow-2xl">
                                 <img src="<%= getImageUrl(p.image) %>" alt="<%= p.name %>"
                                      class="w-full h-full object-contain">
                             </a>
@@ -163,7 +191,7 @@
                 </div>
             </div>
             <% } else { %>
-            <div class="rounded-3xl bg-slate-900 text-white px-6 py-12 text-center">
+            <div class="bg-slate-900 text-white px-6 py-12 text-center">
                 <h1 class="text-2xl sm:text-4xl font-black mb-3">Softwares originais com entrega imediata</h1>
                 <p class="text-slate-300 max-w-2xl mx-auto mb-6">Estamos atualizando o catálogo. Fale com a nossa equipe e receba uma indicação personalizada.</p>
                 <a href="https://wa.me/5581985315669" target="_blank" class="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-3.5 px-7 rounded-2xl transition">
@@ -172,8 +200,9 @@
             </div>
             <% } %>
         </section>
+        <% } %>
 
-        <!-- ================= CATEGORIAS ================= -->
+        <!-- ================= CATEGORIAS (CARROSSEL 1 LINHA) ================= -->
         <% if (storeCategories.length > 0) { %>
         <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-10">
             <div class="flex items-end justify-between mb-4">
@@ -186,19 +215,31 @@
                 </a>
             </div>
 
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                <% storeCategories.forEach(cat => { %>
-                    <a href="/produtos?category=<%= cat.id %>"
-                       class="cat-tile bg-white border border-slate-100 rounded-2xl p-4 flex items-center gap-3 hover:border-brand-200 hover:shadow-md">
-                        <span class="w-11 h-11 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center text-lg shrink-0">
-                            <i class="fas <%= categoryIcon(cat.name) %>"></i>
-                        </span>
-                        <div class="min-w-0">
-                            <p class="text-xs font-bold text-slate-800 truncate"><%= cat.name %></p>
-                            <p class="text-[10px] text-slate-500"><%= cat.count %> <%= cat.count === 1 ? 'produto' : 'produtos' %></p>
-                        </div>
-                    </a>
-                <% }) %>
+            <div class="relative flex items-center gap-2">
+                <button type="button" id="cat-prev" aria-label="Categorias anteriores"
+                        class="shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white border border-slate-200 hover:border-brand-300 hover:text-brand-600 text-slate-600 shadow-sm flex items-center justify-center transition cursor-pointer">
+                    <i class="fas fa-chevron-left text-xs"></i>
+                </button>
+
+                <div id="categories-track" class="flex-1 flex flex-nowrap gap-3 overflow-x-auto scroll-smooth no-scrollbar py-1">
+                    <% storeCategories.forEach(cat => { %>
+                        <a href="/produtos?category=<%= cat.id %>"
+                           class="cat-tile shrink-0 w-[195px] sm:w-[225px] bg-white border border-slate-100 rounded-2xl p-4 flex items-center gap-3 hover:border-brand-200 hover:shadow-md">
+                            <span class="w-11 h-11 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center text-lg shrink-0">
+                                <i class="fas <%= categoryIcon(cat.name) %>"></i>
+                            </span>
+                            <div class="min-w-0">
+                                <p class="text-xs font-bold text-slate-800 truncate"><%= cat.name %></p>
+                                <p class="text-[10px] text-slate-500"><%= cat.count %> <%= cat.count === 1 ? 'produto' : 'produtos' %></p>
+                            </div>
+                        </a>
+                    <% }) %>
+                </div>
+
+                <button type="button" id="cat-next" aria-label="Próximas categorias"
+                        class="shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white border border-slate-200 hover:border-brand-300 hover:text-brand-600 text-slate-600 shadow-sm flex items-center justify-center transition cursor-pointer">
+                    <i class="fas fa-chevron-right text-xs"></i>
+                </button>
             </div>
         </section>
         <% } %>
@@ -573,6 +614,29 @@
             track.addEventListener('touchstart', () => clearInterval(autoplay), { passive: true });
 
             start();
+        })();
+
+        // ===== Carrossel de categorias =====
+        (function () {
+            const track = document.getElementById('categories-track');
+            const prev = document.getElementById('cat-prev');
+            const next = document.getElementById('cat-next');
+            if (!track) return;
+
+            function stepSize() {
+                return Math.max(220, Math.round(track.clientWidth * 0.7));
+            }
+
+            if (prev) {
+                prev.addEventListener('click', () => {
+                    track.scrollBy({ left: -stepSize(), behavior: 'smooth' });
+                });
+            }
+            if (next) {
+                next.addEventListener('click', () => {
+                    track.scrollBy({ left: stepSize(), behavior: 'smooth' });
+                });
+            }
         })();
 
         // ===== Contador de ofertas (até a meia-noite) =====

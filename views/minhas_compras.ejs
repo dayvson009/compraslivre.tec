@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <title>Minhas compras | <%= (locals.store && store.name) ? store.name : 'Compras Livre Tec' %></title>
     <meta name="description" content="Área do cliente Compras Livre Tec: acompanhe suas compras, acessos e downloads.">
     <meta name="robots" content="noindex, nofollow">
@@ -47,7 +48,11 @@
                 Enquanto isso, todo o seu acesso já foi enviado para o <strong class="text-slate-700">e-mail informado na compra</strong>.
             </p>
 
-            <div class="grid sm:grid-cols-2 gap-3 max-w-lg mx-auto">
+            <div class="grid sm:grid-cols-3 gap-3 max-w-xl mx-auto">
+                <a href="/cliente"
+                   class="inline-flex items-center justify-center gap-2 bg-brand-600 hover:bg-brand-700 text-white font-bold py-3.5 px-5 rounded-xl text-sm transition">
+                    <i class="fas fa-user text-xs"></i> Área do cliente
+                </a>
                 <a href="https://wa.me/5581985315669?text=Ol%C3%A1%2C%20preciso%20de%20ajuda%20com%20uma%20compra%20j%C3%A1%20realizada."
                    target="_blank"
                    class="inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3.5 px-5 rounded-xl text-sm transition">

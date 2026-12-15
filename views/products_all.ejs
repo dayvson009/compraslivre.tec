@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <title>Catálogo de Softwares - ComprasLivre.tec</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
@@ -44,6 +45,21 @@
             body.filters-open #sale-notification,
             body.filters-open #promo-gift-float {
                 display: none !important;
+            }
+        }
+        /* No celular: 2 produtos por linha com gap de 0.5rem; apenas telas <= 430px ficam com 1 por linha */
+        #products-grid {
+            gap: 0.5rem;
+        }
+        @media (min-width: 768px) {
+            #products-grid {
+                gap: 1.25rem;
+            }
+        }
+        @media (max-width: 430px) {
+            #products-grid {
+                grid-template-columns: 1fr !important;
+                gap: 0.5rem;
             }
         }
     </style>
@@ -255,16 +271,16 @@
 
                 <% if (products && products.length > 0) { %>
                     
-                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6" id="products-grid">
+                    <div class="grid grid-cols-2 md:grid-cols-3" id="products-grid">
                         <% products.forEach(product => { %>
                             <div onclick="window.location.href='/produto/<%= product.id %>'" class="bg-white rounded-2xl border border-slate-100 overflow-hidden shadow-sm hover:shadow-md product-card flex flex-col h-full group product-grid-item cursor-pointer" data-product-id="<%= product.id %>">
                                 
                                 <!-- Image Area -->
-                                <div class="relative bg-slate-50/50 p-6 flex items-center justify-center h-48 overflow-hidden transition-colors duration-200 group-hover:bg-slate-50">
+                                <div class="relative bg-slate-50/50 p-3 sm:p-6 flex items-center justify-center h-36 sm:h-48 overflow-hidden transition-colors duration-200 group-hover:bg-slate-50">
                                     <img src="<%= getImageUrl(product.image) %>" alt="<%= product.name %>" class="max-w-full max-h-full object-contain transition-transform duration-300 group-hover:scale-105">
                                     
                                     <!-- OS Badge -->
-                                    <span class="absolute top-3 left-3 bg-white/95 backdrop-blur border border-slate-200/50 text-[9px] font-bold py-1 px-2.5 rounded-full flex items-center gap-1 shadow-sm text-slate-700">
+                                    <span class="absolute top-2 left-2 sm:top-3 sm:left-3 bg-white/95 backdrop-blur border border-slate-200/50 text-[8px] sm:text-[9px] font-bold py-1 px-2 sm:px-2.5 rounded-full flex items-center gap-1 shadow-sm text-slate-700">
                                         <% if (product.systemType === 'Windows') { %>
                                             <i class="fab fa-windows text-blue-500"></i> Windows
                                         <% } else if (product.systemType === 'Mac') { %>
@@ -278,32 +294,32 @@
 
                                     <!-- Discount Badge -->
                                     <% if (product.priceBefore > product.price) { %>
-                                        <span class="absolute top-3 right-3 bg-rose-500 text-white text-[9px] font-black py-1 px-2.5 rounded-full shadow-sm">
+                                        <span class="absolute top-2 right-2 sm:top-3 sm:right-3 bg-rose-500 text-white text-[8px] sm:text-[9px] font-black py-1 px-2 sm:px-2.5 rounded-full shadow-sm">
                                             -<%= Math.round((1 - product.price / product.priceBefore) * 100) %>%
                                         </span>
                                     <% } %>
                                 </div>
                                 
                                 <!-- Info Area -->
-                                <div class="p-5 flex flex-col flex-grow">
+                                <div class="p-3 sm:p-5 flex flex-col flex-grow">
                                     
                                     <!-- Category and Brand -->
-                                    <div class="flex items-center gap-2 mb-2">
-                                        <span class="text-[10px] font-bold uppercase tracking-wider text-brand-600 bg-brand-50 px-2 py-0.5 rounded-md">
+                                    <div class="flex items-center gap-1.5 sm:gap-2 mb-1.5 sm:mb-2 min-w-0">
+                                        <span class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-brand-600 bg-brand-50 px-1.5 sm:px-2 py-0.5 rounded-md truncate">
                                             <%= product.categoryName || 'Software' %>
                                         </span>
                                         <% if (product.development) { %>
-                                            <span class="text-[10px] text-slate-400 font-bold tracking-tight"><%= product.development %></span>
+                                            <span class="hidden sm:inline text-[10px] text-slate-400 font-bold tracking-tight truncate"><%= product.development %></span>
                                         <% } %>
                                     </div>
 
-                                    <h3 class="font-bold text-slate-800 text-sm group-hover:text-brand-500 transition-colors line-clamp-2 mb-2.5 h-10 leading-tight">
+                                    <h3 class="font-bold text-slate-800 text-xs sm:text-sm group-hover:text-brand-500 transition-colors line-clamp-2 mb-2 h-8 sm:h-10 leading-tight">
                                         <%= product.name %>
                                     </h3>
 
                                     <!-- Rating Stars -->
-                                    <div class="flex items-center gap-1 mb-4">
-                                        <div class="flex gap-0.5 text-amber-400 text-[10px]">
+                                    <div class="flex items-center gap-1 mb-2.5 sm:mb-4">
+                                        <div class="flex gap-0.5 text-amber-400 text-[9px] sm:text-[10px]">
                                             <i class="fas fa-star"></i>
                                             <i class="fas fa-star"></i>
                                             <i class="fas fa-star"></i>
@@ -314,9 +330,9 @@
                                     </div>
 
                                     <!-- Bullet details -->
-                                    <div class="space-y-1 mb-4 text-[10px] text-slate-500 font-medium">
+                                    <div class="space-y-1 mb-3 sm:mb-4 text-[10px] text-slate-500 font-medium">
                                         <div class="flex items-center gap-1.5">
-                                            <i class="fas fa-check-circle text-emerald-500"></i> Entrega imediata por e-mail
+                                            <i class="fas fa-check-circle text-emerald-500"></i> Entrega imediata
                                         </div>
                                         <div class="flex items-center gap-1.5">
                                             <i class="fas fa-check-circle text-emerald-500"></i> Licença <%= product.licence || 'Vitalícia' %>
@@ -324,31 +340,31 @@
                                     </div>
 
                                     <!-- Price and Actions -->
-                                    <div class="mt-auto pt-4 border-t border-slate-100">
+                                    <div class="mt-auto pt-3 sm:pt-4 border-t border-slate-100">
                                         
                                         <!-- Price -->
-                                        <div class="mb-4">
+                                        <div class="mb-3 sm:mb-4">
                                             <% if (product.priceBefore > product.price) { %>
-                                                <p class="text-[11px] text-slate-400 line-through">De R$ <%= product.priceBefore.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) %></p>
+                                                <p class="text-[10px] sm:text-[11px] text-slate-400 line-through">De R$ <%= product.priceBefore.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) %></p>
                                             <% } %>
-                                            <p class="text-base font-black text-slate-900">
+                                            <p class="text-sm sm:text-base font-black text-slate-900">
                                                 <% if (product.priceBefore > product.price) { %>
-                                                    <span class="text-slate-400 font-normal text-xs mr-0.5">Por</span> 
+                                                    <span class="text-slate-400 font-normal text-[10px] sm:text-xs mr-0.5">Por</span> 
                                                 <% } %>
-                                                <span class="text-emerald-600 text-lg">R$ <%= product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) %></span>
+                                                <span class="text-emerald-600 text-base sm:text-lg">R$ <%= product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) %></span>
                                             </p>
                                         </div>
 
                                         <!-- Actions (Buy + Heart) -->
-                                        <div class="flex gap-2">
-                                            <a href="/produto/<%= product.id %>" class="flex-grow bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 rounded-xl text-xs transition-all duration-300 flex items-center justify-center gap-1.5 shadow-sm hover:shadow-blue-500/10">
-                                                <span>Comprar agora</span> <i class="fas fa-arrow-right text-[8px]"></i>
+                                        <div class="flex gap-1.5 sm:gap-2">
+                                            <a href="/produto/<%= product.id %>" class="flex-grow bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 sm:py-2.5 px-2.5 sm:px-4 rounded-xl text-[11px] sm:text-xs transition-all duration-300 flex items-center justify-center gap-1.5 shadow-sm hover:shadow-blue-500/10">
+                                                <span>Comprar</span> <i class="fas fa-arrow-right text-[8px]"></i>
                                             </a>
                                             <button type="button" 
                                                     onclick="toggleFavorite(event, '<%= product.id %>')" 
                                                     data-product-id="<%= product.id %>" 
-                                                    class="favorite-btn bg-white hover:bg-slate-50 border border-slate-200 text-slate-400 hover:text-rose-500 w-10 h-10 rounded-xl flex items-center justify-center shadow-sm transition-all duration-200 shrink-0">
-                                                <i class="far fa-heart text-sm"></i>
+                                                    class="favorite-btn bg-white hover:bg-slate-50 border border-slate-200 text-slate-400 hover:text-rose-500 w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shadow-sm transition-all duration-200 shrink-0">
+                                                <i class="far fa-heart text-xs sm:text-sm"></i>
                                             </button>
                                         </div>
                                     </div>

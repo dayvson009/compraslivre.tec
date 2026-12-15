@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clientes - Painel Administrativo</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'tech-blue': '#2563eb',
+                        'tech-dark': '#0f172a',
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans">
+    <!-- Header Admin -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <i class="fas fa-microchip text-tech-blue text-2xl"></i>
+                <span class="font-bold text-xl text-slate-800 tracking-tight">ComprasLivre<span class="text-tech-blue">.tec</span></span>
+                <span class="ml-2 px-2 py-0.5 bg-blue-100 text-tech-blue text-xs font-bold rounded-full">ADMIN</span>
+            </div>
+            <nav class="hidden md:flex gap-6">
+                <a href="/admin/produtos" class="text-sm font-bold text-slate-500 hover:text-tech-blue transition"><i class="fas fa-list mr-1"></i> Produtos</a>
+                <a href="/admin/produtos/novo" class="text-sm font-bold text-slate-500 hover:text-tech-blue transition"><i class="fas fa-plus mr-1"></i> Cadastrar</a>
+                <a href="/admin/categorias" class="text-sm font-bold text-slate-500 hover:text-tech-blue transition"><i class="fas fa-tags mr-1"></i> Categorias</a>
+                <a href="/admin/configuracao" class="text-sm font-bold text-slate-500 hover:text-tech-blue transition"><i class="fas fa-cog mr-1"></i> Configurações</a>
+                <a href="/admin/clientes" class="text-sm font-bold text-tech-blue border-b-2 border-tech-blue pb-1"><i class="fas fa-users mr-1"></i> Clientes</a>
+                <a href="/admin/saques" class="text-sm font-bold text-slate-500 hover:text-tech-blue transition"><i class="fas fa-hand-holding-usd mr-1"></i> Saques</a>
+                <a href="/admin/tracking" class="text-sm font-bold text-slate-500 hover:text-tech-blue transition"><i class="fas fa-chart-line mr-1"></i> Dashboard Tracking</a>
+            </nav>
+            <div class="flex items-center gap-4">
+                <a href="/" class="text-sm text-slate-500 hover:text-tech-blue transition"><i class="fas fa-external-link-alt mr-1"></i> Ver Site</a>
+                <div class="w-px h-4 bg-slate-200"></div>
+                <a href="/admin/logout" class="text-sm text-red-500 hover:text-red-700 font-bold transition"><i class="fas fa-sign-out-alt mr-1"></i> Sair</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-10 space-y-8">
+        <% if (success) { %>
+            <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-5 py-4 rounded-xl flex items-center gap-3">
+                <i class="fas fa-check-circle text-emerald-500 text-lg"></i>
+                <span class="text-sm font-semibold">
+                    <% if (success === '1') { %>Cliente cadastrado com sucesso. Senha inicial: Mudar@123
+                    <% } else if (success === '2') { %>Cliente atualizado com sucesso.
+                    <% } else if (success === '3') { %>Cliente excluído.
+                    <% } else if (success === '4') { %>Status do cliente atualizado.
+                    <% } else if (success === 'senha') { %>Senha redefinida para Mudar@123.
+                    <% } else { %>Operação concluída. <% } %>
+                </span>
+            </div>
+        <% } %>
+        <% if (error) { %>
+            <div class="bg-red-50 border border-red-200 text-red-700 px-5 py-4 rounded-xl flex items-center gap-3">
+                <i class="fas fa-exclamation-circle text-red-500 text-lg"></i>
+                <span class="text-sm font-semibold">
+                    <% if (error === 'slug') { %>Informe um subdomínio válido (apenas letras, números e hífen).
+                    <% } else if (error === 'slug-existe') { %>Já existe um cliente com esse subdomínio.
+                    <% } else if (error === 'dados') { %>Preencha nome e e-mail.
+                    <% } else if (error === 'nao-encontrado') { %>Cliente não encontrado.
+                    <% } else { %>Não foi possível concluir a operação. <% } %>
+                </span>
+            </div>
+        <% } %>
+
+        <!-- Resumo -->
+        <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+            <div class="bg-white rounded-xl border border-slate-100 shadow-sm p-5">
+                <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Clientes</span>
+                <p class="text-2xl font-extrabold text-slate-800 mt-1"><%= totals.clients %></p>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-100 shadow-sm p-5">
+                <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Vendas pagas</span>
+                <p class="text-2xl font-extrabold text-slate-800 mt-1"><%= totals.sales %></p>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-100 shadow-sm p-5">
+                <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Total vendido</span>
+                <p class="text-2xl font-extrabold text-slate-800 mt-1"><%= formatBRL(totals.salesCents) %></p>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-100 shadow-sm p-5">
+                <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Comissões geradas</span>
+                <p class="text-2xl font-extrabold text-indigo-600 mt-1"><%= formatBRL(totals.commissionCents) %></p>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-100 shadow-sm p-5">
+                <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Saques pendentes</span>
+                <p class="text-2xl font-extrabold text-amber-600 mt-1"><%= totals.pendingWithdrawals %></p>
+            </div>
+        </div>
+
+        <!-- Lista de clientes -->
+        <div>
+            <div class="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-5">
+                <div>
+                    <h1 class="text-2xl font-extrabold text-slate-900"><i class="fas fa-users text-tech-blue mr-2"></i> Clientes</h1>
+                    <p class="text-sm text-slate-500">Cada cliente vende pelo próprio link/subdomínio e recebe <strong>20% de comissão</strong> por venda aprovada.</p>
+                </div>
+                <button onclick="toggleModal('modal-client', true)" class="bg-tech-blue hover:bg-blue-700 text-white font-bold py-2.5 px-5 rounded-lg shadow transition flex items-center gap-2">
+                    <i class="fas fa-user-plus"></i> Novo Cliente
+                </button>
+            </div>
+
+            <div class="bg-white rounded-xl shadow border border-slate-100 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse min-w-[900px]">
+                        <thead>
+                            <tr class="bg-slate-50 text-slate-500 text-[10px] uppercase tracking-wider border-b">
+                                <th class="p-4 font-bold">Cliente</th>
+                                <th class="p-4 font-bold">Subdomínio / Link</th>
+                                <th class="p-4 font-bold text-center">Comissão</th>
+                                <th class="p-4 font-bold text-center">Vendas</th>
+                                <th class="p-4 font-bold text-right">Total vendido</th>
+                                <th class="p-4 font-bold text-right">Saldo disponível</th>
+                                <th class="p-4 font-bold text-center">Status</th>
+                                <th class="p-4 font-bold text-right">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 text-sm">
+                            <% if (clients && clients.length > 0) { %>
+                                <% clients.forEach(function(client) { %>
+                                    <% const available = Math.max(0, (Number(client.commission_cents) || 0) - (Number(client.reserved_cents) || 0)); %>
+                                    <tr class="hover:bg-slate-50/60 align-middle">
+                                        <td class="p-4">
+                                            <div class="flex items-center gap-3">
+                                                <div class="w-10 h-10 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center overflow-hidden shrink-0">
+                                                    <% if (client.logo_url) { %>
+                                                        <img src="<%= client.logo_url %>" class="w-full h-full object-cover" alt="<%= client.name %>">
+                                                    <% } else { %>
+                                                        <span class="text-tech-blue font-extrabold"><%= (client.name || '?').charAt(0).toUpperCase() %></span>
+                                                    <% } %>
+                                                </div>
+                                                <div>
+                                                    <div class="font-bold text-slate-800"><%= client.name %></div>
+                                                    <div class="text-xs text-slate-500"><%= client.email || 'sem e-mail' %></div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td class="p-4">
+                                            <div class="font-mono text-xs font-bold text-tech-blue"><%= client.slug %></div>
+                                            <a href="<%= client.site_url %>" target="_blank" class="text-[11px] text-slate-400 hover:text-tech-blue transition"><%= client.site_url.replace('https://','') %> <i class="fas fa-external-link-alt text-[9px]"></i></a>
+                                        </td>
+                                        <td class="p-4 text-center">
+                                            <span class="px-2 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold"><%= Number(client.commission_rate) || 0 %>%</span>
+                                        </td>
+                                        <td class="p-4 text-center font-bold text-slate-700"><%= client.sales_count %></td>
+                                        <td class="p-4 text-right font-semibold text-slate-700"><%= formatBRL(client.sales_cents) %></td>
+                                        <td class="p-4 text-right">
+                                            <div class="font-extrabold text-emerald-600"><%= formatBRL(available) %></div>
+                                            <% if (client.pending_withdrawals > 0) { %>
+                                                <div class="text-[10px] text-amber-600 font-bold"><%= client.pending_withdrawals %> saque(s) pendente(s)</div>
+                                            <% } %>
+                                        </td>
+                                        <td class="p-4 text-center">
+                                            <% if (client.active === false) { %>
+                                                <span class="px-2 py-1 rounded-full bg-slate-100 text-slate-500 text-xs font-bold">Inativo</span>
+                                            <% } else { %>
+                                                <span class="px-2 py-1 rounded-full bg-emerald-50 text-emerald-600 text-xs font-bold">Ativo</span>
+                                            <% } %>
+                                        </td>
+                                        <td class="p-4">
+                                            <div class="flex items-center justify-end gap-1">
+                                                <button onclick='editClient(<%= JSON.stringify(client) %>)' title="Editar" class="text-blue-500 hover:text-blue-700 hover:bg-blue-50 p-2 rounded-lg transition"><i class="fas fa-edit"></i></button>
+                                                <form action="/admin/clientes/senha/<%= client.id %>" method="POST" class="inline" onsubmit="return confirm('Redefinir a senha de <%= client.name %> para Mudar@123?');">
+                                                    <button type="submit" title="Redefinir senha" class="text-amber-500 hover:text-amber-700 hover:bg-amber-50 p-2 rounded-lg transition"><i class="fas fa-key"></i></button>
+                                                </form>
+                                                <form action="/admin/clientes/status/<%= client.id %>" method="POST" class="inline">
+                                                    <button type="submit" title="<%= client.active === false ? 'Ativar' : 'Desativar' %>" class="text-slate-500 hover:text-slate-700 hover:bg-slate-100 p-2 rounded-lg transition"><i class="fas <%= client.active === false ? 'fa-toggle-off' : 'fa-toggle-on' %>"></i></button>
+                                                </form>
+                                                <form action="/admin/clientes/excluir/<%= client.id %>" method="POST" class="inline" onsubmit="return confirm('Excluir o cliente <%= client.name %>? O histórico de pagamentos será mantido.');">
+                                                    <button type="submit" title="Excluir" class="text-red-500 hover:text-red-700 hover:bg-red-50 p-2 rounded-lg transition"><i class="fas fa-trash"></i></button>
+                                                </form>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                <% }); %>
+                            <% } else { %>
+                                <tr>
+                                    <td colspan="8" class="p-10 text-center text-slate-400">
+                                        <i class="fas fa-users text-3xl mb-3 block"></i>
+                                        Nenhum cliente cadastrado ainda.
+                                    </td>
+                                </tr>
+                            <% } %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal Novo Cliente -->
+    <div id="modal-client" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b pb-2">
+                <h3 class="text-lg font-bold text-slate-900"><i class="fas fa-user-plus text-tech-blue mr-2"></i> Cadastrar Novo Cliente</h3>
+                <button onclick="toggleModal('modal-client', false)" class="text-slate-400 hover:text-slate-600"><i class="fas fa-times"></i></button>
+            </div>
+            <form action="/admin/clientes" method="POST" enctype="multipart/form-data" class="space-y-3">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Nome *</label>
+                        <input type="text" name="name" required placeholder="Ex: CRTech" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Subdomínio (slug) *</label>
+                        <input type="text" name="slug" required placeholder="Ex: crtech" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-sm font-mono">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">E-mail de acesso *</label>
+                    <input type="email" name="email" required placeholder="cliente@email.com" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-sm">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Senha inicial</label>
+                        <input type="text" name="password" placeholder="Mudar@123" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Comissão (%)</label>
+                        <input type="number" step="0.01" min="0" max="100" name="commission_rate" value="20" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-sm">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">WhatsApp / telefone</label>
+                        <input type="text" name="phone" placeholder="(11) 99999-9999" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Chave Pix</label>
+                        <input type="text" name="pix_key" placeholder="E-mail, CPF, telefone..." class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-sm">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Logo</label>
+                    <input type="file" name="logoFile" accept="image/*" class="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-tech-blue hover:file:bg-blue-100 mb-2">
+                    <input type="text" name="logo_url" placeholder="Ou caminho da logo (Ex: /images/logo.png)" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-sm">
+                </div>
+                <label class="inline-flex items-center gap-2 text-sm font-semibold text-slate-600">
+                    <input type="checkbox" name="active" checked class="w-4 h-4 rounded text-tech-blue border-slate-300"> Cliente ativo
+                </label>
+                <button type="submit" class="w-full bg-tech-blue hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg text-sm shadow transition">Salvar Cliente</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Editar Cliente -->
+    <div id="modal-edit-client" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b pb-2">
+                <h3 class="text-lg font-bold text-slate-900"><i class="fas fa-user-edit text-tech-blue mr-2"></i> Editar Cliente</h3>
+                <button onclick="toggleModal('modal-edit-client', false)" class="text-slate-400 hover:text-slate-600"><i class="fas fa-times"></i></button>
+            </div>
+            <form action="/admin/clientes/editar" method="POST" enctype="multipart/form-data" class="space-y-3">
+                <input type="hidden" name="id" id="edit-client-id">
+                <input type="hidden" name="removeLogo" id="edit-client-remove-logo" value="false">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Nome *</label>
+                        <input type="text" name="name" id="edit-client-name" required class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Subdomínio (slug) *</label>
+                        <input type="text" name="slug" id="edit-client-slug" required class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-sm font-mono">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">E-mail de acesso *</label>
+                    <input type="email" name="email" id="edit-client-email" required class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-sm">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Nova senha (opcional)</label>
+                        <input type="text" name="password" placeholder="Deixe vazio para manter" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Comissão (%)</label>
+                        <input type="number" step="0.01" min="0" max="100" name="commission_rate" id="edit-client-rate" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-sm">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">WhatsApp / telefone</label>
+                        <input type="text" name="phone" id="edit-client-phone" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Chave Pix</label>
+                        <input type="text" name="pix_key" id="edit-client-pix" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-sm">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Logo</label>
+                    <div class="flex items-center gap-3 mb-2">
+                        <div id="edit-client-logo-preview-container" class="w-14 h-14 bg-slate-100 rounded-lg border overflow-hidden hidden items-center justify-center p-1">
+                            <img id="edit-client-logo-preview" src="" class="max-w-full max-h-full object-contain">
+                        </div>
+                        <button type="button" onclick="removeClientLogo()" class="text-xs font-bold text-red-500 hover:text-red-700"><i class="fas fa-trash mr-1"></i> Remover logo atual</button>
+                    </div>
+                    <input type="file" name="logoFile" accept="image/*" class="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-tech-blue hover:file:bg-blue-100 mb-2">
+                    <input type="text" name="logo_url" id="edit-client-logo" placeholder="Ou caminho da logo" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-sm">
+                </div>
+                <label class="inline-flex items-center gap-2 text-sm font-semibold text-slate-600">
+                    <input type="checkbox" name="active" id="edit-client-active" class="w-4 h-4 rounded text-tech-blue border-slate-300"> Cliente ativo
+                </label>
+                <button type="submit" class="w-full bg-tech-blue hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg text-sm shadow transition">Salvar Alterações</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function toggleModal(id, show) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            if (show) {
+                el.classList.remove('hidden');
+                el.classList.add('flex');
+            } else {
+                el.classList.add('hidden');
+                el.classList.remove('flex');
+            }
+        }
+
+        function editClient(client) {
+            document.getElementById('edit-client-id').value = client.id;
+            document.getElementById('edit-client-name').value = client.name || '';
+            document.getElementById('edit-client-slug').value = client.slug || '';
+            document.getElementById('edit-client-email').value = client.email || '';
+            document.getElementById('edit-client-rate').value = client.commission_rate || 20;
+            document.getElementById('edit-client-phone').value = client.phone || '';
+            document.getElementById('edit-client-pix').value = client.pix_key || '';
+            document.getElementById('edit-client-logo').value = client.logo_url || '';
+            document.getElementById('edit-client-remove-logo').value = 'false';
+            document.getElementById('edit-client-active').checked = client.active !== false;
+
+            const container = document.getElementById('edit-client-logo-preview-container');
+            const img = document.getElementById('edit-client-logo-preview');
+            if (client.logo_url) {
+                img.src = client.logo_url;
+                container.classList.remove('hidden');
+                container.classList.add('flex');
+            } else {
+                container.classList.add('hidden');
+                container.classList.remove('flex');
+            }
+            toggleModal('modal-edit-client', true);
+        }
+
+        function removeClientLogo() {
+            if (!confirm('Remover o logotipo atual?')) return;
+            document.getElementById('edit-client-remove-logo').value = 'true';
+            document.getElementById('edit-client-logo').value = '';
+            document.getElementById('edit-client-logo-preview-container').classList.add('hidden');
+            document.getElementById('edit-client-logo-preview-container').classList.remove('flex');
+        }
+    </script>
+</body>
+</html>

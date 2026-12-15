@@ -32,7 +32,7 @@
     <!-- End Meta Pixel Code -->
 </head>
 
-<body>
+<body class="pd-page">
     <%- include('partials/nav') %>
 
     <style>
@@ -509,6 +509,87 @@
 
         .pd-btn-buy:active {
             transform: translateY(0);
+        }
+
+        /* Desconto Pix + botões de pagamento */
+        .pd-discount-box {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: #f0fdf4;
+            border: 1px dashed #86efac;
+            border-radius: 12px;
+            padding: 11px 13px;
+            margin: 0 0 12px;
+            cursor: pointer;
+        }
+
+        .pd-discount-box input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            accent-color: #16a34a;
+            flex-shrink: 0;
+            cursor: pointer;
+        }
+
+        .pd-discount-title {
+            display: block;
+            font-size: 13px;
+            font-weight: 800;
+            color: #14532d;
+            line-height: 1.2;
+        }
+
+        .pd-discount-sub {
+            display: block;
+            font-size: 11px;
+            color: #15803d;
+            margin-top: 2px;
+        }
+
+        .pd-btn-pay-row {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .pd-btn-pay-row .pd-btn-buy {
+            background: linear-gradient(135deg, #16a34a, #15803d);
+            box-shadow: 0 4px 14px rgba(22, 163, 74, 0.3);
+        }
+
+        .pd-btn-pay-row .pd-btn-buy:hover {
+            box-shadow: 0 6px 20px rgba(22, 163, 74, 0.4);
+        }
+
+        .pd-btn-card {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            width: 100%;
+            padding: 14px;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 15px;
+            text-align: center;
+            cursor: pointer;
+            border: 2px solid #1d4ed8;
+            transition: all 0.25s;
+            font-family: inherit;
+            background: #fff;
+            color: #1d4ed8;
+        }
+
+        .pd-btn-card:hover {
+            background: #eff6ff;
+        }
+
+        .pd-btn-price {
+            font-size: 13px;
+            font-weight: 800;
+            opacity: 0.92;
+            white-space: nowrap;
         }
 
         .pd-btn-fav {
@@ -1755,6 +1836,22 @@
             }
         }
 
+        /* --- BOTTOM NAV (MOBILE) --- */
+        /* Mantém a barra de compra e o WhatsApp acima do menu inferior fixo */
+        @media (max-width: 767px) {
+            body.pd-page {
+                padding-bottom: 146px;
+            }
+
+            .pd-mobile-sticky-bar {
+                bottom: 64px;
+            }
+
+            .wa-floating-container {
+                bottom: 150px !important;
+            }
+        }
+
         /* --- CHECKOUT MODAL --- */
         .modal-overlay {
             position: fixed;
@@ -2104,13 +2201,20 @@
                         <span class="pd-badge-off"><%= discountPct %>% OFF</span>
                         <% } %>
                     </div>
-                    <p class="pd-pix-discount">+ 5% desconto no pix</p>
+                    <p class="pd-pix-discount">
+                        <% if (product.price >= 50) { %>
+                            <i class="fa-solid fa-gift"></i> R$ 20 de desconto no Pix
+                        <% } else { %>
+                            Pagamento seguro e entrega imediata
+                        <% } %>
+                    </p>
                 </div>
 
                 <!-- Purchase form -->
                 <form method="post" action="/buy/<%= product.id %>" id="pd-buy-form">
                     <input type="hidden" name="ip_address" id="client-ip" value="">
                     <input type="hidden" name="device" id="client-device" value="">
+                    <input type="hidden" name="payment_method" id="pd-payment-method" value="pix">
                     <!-- Order Bump -->
                     <% if (typeof orderbumpProduct !== 'undefined' && orderbumpProduct) { %>
                     <div class="pd-orderbump" id="ob-box">
@@ -2128,7 +2232,28 @@
                     </div>
                     <% } %>
 
-                    <button type="submit" class="pd-btn-buy" id="btn-comprar-trigger">Comprar agora <i class="fa-solid fa-arrow-right"></i></button>
+                    <% if (product.price >= 50) { %>
+                    <label class="pd-discount-box" for="pdUseDiscount">
+                        <input type="checkbox" id="pdUseDiscount" name="useDiscount" value="1" onchange="updateBuyPrices()">
+                        <span>
+                            <span class="pd-discount-title"><i class="fa-solid fa-gift" style="color:#16a34a;"></i> Quero R$ 20 de desconto</span>
+                            <span class="pd-discount-sub">Pagando no Pix em compras a partir de R$ 50</span>
+                        </span>
+                    </label>
+                    <% } %>
+
+                    <div class="pd-btn-pay-row">
+                        <button type="submit" class="pd-btn-buy pd-buy-submit" id="btn-comprar-trigger" onclick="setPaymentMethod('pix')">
+                            <i class="fa-brands fa-pix"></i>
+                            <span>Pagar no Pix</span>
+                            <span class="pd-btn-price" id="pixBtnPrice">R$ <%= product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) %></span>
+                        </button>
+                        <button type="submit" class="pd-btn-card pd-buy-submit" id="btn-card-trigger" onclick="setPaymentMethod('card')">
+                            <i class="fa-regular fa-credit-card"></i>
+                            <span>Pagar no Cartão</span>
+                            <span class="pd-btn-price">R$ <%= product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) %></span>
+                        </button>
+                    </div>
                 </form>
 
                 <!-- Safe alert -->
@@ -2278,7 +2403,7 @@
         <div class="pd-sticky-info">
             <span class="pd-sticky-label">Valor total</span>
             <div class="pd-sticky-price-row">
-                <span class="pd-sticky-price">R$ <%= priceParts[0] %><span class="pd-sticky-cents">,<%= priceParts[1] %></span></span>
+                <span class="pd-sticky-price" id="pd-sticky-price">R$ <%= priceParts[0] %><span class="pd-sticky-cents">,<%= priceParts[1] %></span></span>
                 <% if (discountPct > 0) { %>
                 <span class="pd-sticky-badge"><%= discountPct %>% OFF</span>
                 <% } %>
@@ -2415,13 +2540,40 @@
             });
         }
 
+        // ---- PAGAMENTO: PIX OU CARTÃO ----
+        function setPaymentMethod(method) {
+            var input = document.getElementById('pd-payment-method');
+            if (input) input.value = method === 'card' ? 'card' : 'pix';
+        }
+
+        function updateBuyPrices() {
+            var checkbox = document.getElementById('pdUseDiscount');
+            var pixPrice = document.getElementById('pixBtnPrice');
+            if (!pixPrice) return;
+            var base = Number('<%= Number(product.price) || 0 %>');
+            var value = (checkbox && checkbox.checked && base >= 50) ? base - 20 : base;
+            pixPrice.textContent = 'R$ ' + value.toLocaleString('pt-BR', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+
+            var stickyPrice = document.getElementById('pd-sticky-price');
+            if (checkbox && stickyPrice) {
+                var formatted = 'R$ ' + value.toLocaleString('pt-BR', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
+                var parts = formatted.replace('R$ ', '').split(',');
+                stickyPrice.innerHTML = 'R$ ' + parts[0] + '<span class="pd-sticky-cents">,' + parts[1] + '</span>';
+            }
+        }
+        document.addEventListener('DOMContentLoaded', updateBuyPrices);
+
         // ---- DIRECT CHECKOUT SUBMIT & TRACKING ----
         var buyForm = document.getElementById('pd-buy-form');
-        var buyBtn = document.getElementById('btn-comprar-trigger');
 
-        if (buyBtn && buyForm) {
-            buyBtn.addEventListener('click', function(e) {
-                // Enviar tracking event
+        document.querySelectorAll('.pd-buy-submit').forEach(function (btn) {
+            btn.addEventListener('click', function () {
                 fetch('/track-event', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -2430,9 +2582,9 @@
                         productId: '<%= product.id %>',
                         device: clientDevice
                     })
-                }).catch(e => console.error('Erro ao enviar tracking:', e));
+                }).catch(function (err) { console.error('Erro ao enviar tracking:', err); });
             });
-        }
+        });
 
         // ---- ROLAR ATÉ O CHECKOUT AO CLICAR NA BARRA ----
         function scrollToCheckout(e) {

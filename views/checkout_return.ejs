@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Status do pagamento | <%= (locals.store && store.name) ? store.name : 'Compras Livre Tec' %></title>
+    <meta name="robots" content="noindex, nofollow">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Outfit', 'sans-serif'] },
+                    colors: {
+                        brand: { 50: '#f5f8ff', 100: '#ebf1ff', 200: '#d6e3ff', 500: '#2563eb', 600: '#1d4ed8', 700: '#1e40af' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #f5f7fb; }
+        #sale-notification, #promo-gift-float { display: none !important; }
+    </style>
+</head>
+
+<body class="font-sans text-slate-800 antialiased">
+
+    <%- include('partials/nav') %>
+
+    <%
+        const normalized = String(status || 'pending').toLowerCase();
+        const isApproved = normalized === 'approved' || normalized === 'paid';
+        const isFailed = ['rejected', 'failure', 'cancelled', 'canceled', 'refunded', 'charged_back'].includes(normalized);
+        const isPending = !isApproved && !isFailed;
+    %>
+
+    <main class="max-w-xl mx-auto px-4 py-10 sm:py-14">
+
+        <div class="bg-white border border-slate-200 rounded-3xl shadow-sm p-8 text-center">
+
+            <% if (isApproved) { %>
+                <span class="w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center text-2xl mx-auto mb-5">
+                    <i class="fas fa-circle-check"></i>
+                </span>
+                <h1 class="text-xl font-black text-slate-900 mb-2">Pagamento aprovado!</h1>
+                <p class="text-sm text-slate-500 leading-relaxed mb-6">
+                    Tudo certo. Seu acesso já está liberado e também foi enviado para o e-mail informado.
+                </p>
+                <a href="/acesso/<%= token %>"
+                    class="inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-sm py-3.5 px-6 rounded-xl transition w-full">
+                    <i class="fas fa-box-open"></i> Acessar meu produto
+                </a>
+            <% } else if (isFailed) { %>
+                <span class="w-16 h-16 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center text-2xl mx-auto mb-5">
+                    <i class="fas fa-circle-xmark"></i>
+                </span>
+                <h1 class="text-xl font-black text-slate-900 mb-2">Pagamento não concluído</h1>
+                <p class="text-sm text-slate-500 leading-relaxed mb-6">
+                    O pagamento não foi aprovado pelo Mercado Pago. Você pode tentar novamente ou falar com a nossa equipe.
+                </p>
+                <div class="space-y-2.5">
+                    <a href="/checkout/<%= token %>"
+                        class="inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm py-3.5 px-6 rounded-xl transition w-full">
+                        <i class="fas fa-rotate-right"></i> Tentar novamente
+                    </a>
+                    <a href="https://wa.me/5581985315669?text=Preciso%20de%20ajuda%20com%20o%20pagamento%20do%20meu%20pedido."
+                        target="_blank"
+                        class="inline-flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm py-3 px-6 rounded-xl transition w-full">
+                        <i class="fab fa-whatsapp text-emerald-600"></i> Falar no WhatsApp
+                    </a>
+                </div>
+            <% } else { %>
+                <span class="w-16 h-16 rounded-full bg-amber-50 text-amber-500 flex items-center justify-center text-2xl mx-auto mb-5">
+                    <i class="fas fa-spinner fa-spin"></i>
+                </span>
+                <h1 class="text-xl font-black text-slate-900 mb-2">Estamos confirmando seu pagamento</h1>
+                <p class="text-sm text-slate-500 leading-relaxed mb-6">
+                    Assim que o Mercado Pago confirmar, seu acesso será liberado automaticamente e enviado por e-mail.
+                    Esta página atualiza sozinha.
+                </p>
+                <span class="inline-flex items-center gap-2 text-xs font-bold text-amber-700 bg-amber-50 border border-amber-100 rounded-full px-4 py-2">
+                    <i class="fas fa-clock"></i> Aguardando confirmação
+                </span>
+                <div class="mt-6">
+                    <a href="https://wa.me/5581985315669?text=Preciso%20de%20ajuda%20com%20o%20pagamento%20do%20meu%20pedido."
+                        target="_blank"
+                        class="inline-flex items-center justify-center gap-2 text-xs font-bold text-slate-500 hover:text-slate-700">
+                        <i class="fab fa-whatsapp text-emerald-600"></i> Falar com o suporte
+                    </a>
+                </div>
+            <% } %>
+
+        </div>
+
+        <p class="text-center text-[11px] text-slate-400 mt-5">
+            <i class="fas fa-lock mr-1"></i> Ambiente seguro Mercado Pago
+        </p>
+    </main>
+
+    <%- include('partials/footer') %>
+
+    <% if (isPending) { %>
+    <script>
+        const TOKEN = '<%= token %>';
+        const timer = setInterval(async function () {
+            try {
+                const res = await fetch('/status-token/' + TOKEN);
+                if (!res.ok) return;
+                const data = await res.json();
+                if (data.status === 'paid') {
+                    clearInterval(timer);
+                    window.location.href = '/acesso/' + TOKEN;
+                }
+            } catch (err) {
+                /* silencioso */
+            }
+        }, 4000);
+    </script>
+    <% } %>
+</body>
+
+</html>

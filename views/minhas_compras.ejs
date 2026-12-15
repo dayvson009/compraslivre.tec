@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minhas compras | <%= (locals.store && store.name) ? store.name : 'Compras Livre Tec' %></title>
+    <meta name="description" content="Área do cliente Compras Livre Tec: acompanhe suas compras, acessos e downloads.">
+    <meta name="robots" content="noindex, nofollow">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Outfit', 'sans-serif'] },
+                    colors: {
+                        brand: { 50: '#f5f8ff', 100: '#ebf1ff', 200: '#d6e3ff', 500: '#2563eb', 600: '#1d4ed8', 700: '#1e40af' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>body { background-color: #f8fafc; }</style>
+</head>
+
+<body class="font-sans text-slate-800 antialiased selection:bg-brand-100 selection:text-brand-700">
+
+    <%- include('partials/nav') %>
+
+    <main class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+
+        <div class="text-center mb-8">
+            <h1 class="text-2xl sm:text-3xl font-black text-slate-900">Minhas compras</h1>
+            <p class="text-sm text-slate-500 mt-1">Sua área do cliente para acessar pedidos, downloads e suporte.</p>
+        </div>
+
+        <div class="bg-white border border-slate-100 rounded-3xl shadow-sm p-6 sm:p-10 text-center">
+            <span class="w-16 h-16 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center text-2xl mx-auto mb-5">
+                <i class="fas fa-box-open"></i>
+            </span>
+
+            <h2 class="text-lg sm:text-xl font-black text-slate-900 mb-2">Estamos preparando essa área</h2>
+            <p class="text-sm text-slate-500 leading-relaxed max-w-md mx-auto mb-6">
+                Em breve você poderá consultar seus pedidos, reenviar o acesso e baixar seus arquivos por aqui.
+                Enquanto isso, todo o seu acesso já foi enviado para o <strong class="text-slate-700">e-mail informado na compra</strong>.
+            </p>
+
+            <div class="grid sm:grid-cols-2 gap-3 max-w-lg mx-auto">
+                <a href="https://wa.me/5581985315669?text=Ol%C3%A1%2C%20preciso%20de%20ajuda%20com%20uma%20compra%20j%C3%A1%20realizada."
+                   target="_blank"
+                   class="inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3.5 px-5 rounded-xl text-sm transition">
+                    <i class="fab fa-whatsapp text-base"></i> Consultar pedido
+                </a>
+                <a href="/produtos"
+                   class="inline-flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white font-bold py-3.5 px-5 rounded-xl text-sm transition">
+                    <i class="fas fa-th-large text-xs"></i> Ver produtos
+                </a>
+            </div>
+
+            <p class="text-[11px] text-slate-400 mt-6">
+                <i class="fas fa-circle-info mr-1"></i>
+                Não encontrou o e-mail de acesso? Verifique a caixa de spam ou fale com o nosso suporte.
+            </p>
+        </div>
+
+        <div class="mt-6 bg-slate-50 border border-slate-100 rounded-2xl p-5">
+            <h3 class="text-sm font-bold text-slate-800 mb-2 flex items-center gap-2">
+                <i class="fas fa-lock text-brand-600"></i> Compra segura
+            </h3>
+            <p class="text-xs text-slate-500 leading-relaxed">
+                Nunca solicitamos senhas bancárias ou códigos de verificação. Todo o processo de pagamento acontece dentro do
+                ambiente do Mercado Pago.
+            </p>
+        </div>
+
+    </main>
+
+    <%- include('partials/footer') %>
+</body>
+
+</html>

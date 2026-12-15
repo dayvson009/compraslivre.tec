@@ -1,0 +1,346 @@
+<!-- views/partials/promo_gift.ejs -->
+<style>
+    #promo-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.65);
+        backdrop-filter: blur(4px);
+        z-index: 10000;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        font-family: 'Outfit', 'Segoe UI', Roboto, sans-serif;
+    }
+
+    #promo-overlay.is-open {
+        display: flex;
+    }
+
+    .promo-card {
+        position: relative;
+        width: 100%;
+        max-width: 380px;
+        background: #ffffff;
+        border-radius: 24px;
+        overflow: hidden;
+        box-shadow: 0 35px 60px -15px rgba(0, 0, 0, 0.45);
+        text-align: center;
+        animation: promoPop .35s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes promoPop {
+        from { opacity: 0; transform: translateY(24px) scale(.95); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .promo-card-top {
+        background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 55%, #3b82f6 100%);
+        padding: 26px 22px 22px;
+        color: #fff;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .promo-card-top::after {
+        content: '';
+        position: absolute;
+        width: 180px;
+        height: 180px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.12);
+        top: -90px;
+        right: -60px;
+    }
+
+    .promo-gift-circle {
+        width: 68px;
+        height: 68px;
+        margin: 0 auto 12px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.16);
+        border: 1px solid rgba(255, 255, 255, 0.35);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 30px;
+        color: #fff;
+    }
+
+    .promo-eyebrow {
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: #bfdbfe;
+        margin: 0 0 6px;
+    }
+
+    .promo-title {
+        font-size: 20px;
+        line-height: 1.2;
+        font-weight: 900;
+        margin: 0;
+    }
+
+    .promo-title strong {
+        display: block;
+        font-size: 40px;
+        line-height: 1.05;
+        margin-top: 4px;
+        color: #fde68a;
+    }
+
+    .promo-title-sub {
+        display: block;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #dbeafe;
+        margin-top: 4px;
+    }
+
+    .promo-card-body {
+        padding: 20px 22px 22px;
+    }
+
+    .promo-desc {
+        font-size: 14px;
+        line-height: 1.5;
+        color: #475569;
+        margin: 0 0 18px;
+    }
+
+    .promo-desc strong {
+        color: #1e293b;
+        font-weight: 800;
+    }
+
+    .promo-cta {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        background: #16a34a;
+        color: #fff;
+        font-weight: 800;
+        font-size: 14px;
+        padding: 14px 18px;
+        border-radius: 14px;
+        text-decoration: none;
+        transition: all .2s;
+        box-shadow: 0 10px 20px -8px rgba(22, 163, 74, 0.6);
+    }
+
+    .promo-cta:hover {
+        background: #15803d;
+        transform: translateY(-1px);
+    }
+
+    .promo-later {
+        display: block;
+        width: 100%;
+        margin-top: 10px;
+        background: none;
+        border: 0;
+        color: #94a3b8;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        padding: 6px 0;
+        font-family: inherit;
+    }
+
+    .promo-later:hover {
+        color: #64748b;
+        text-decoration: underline;
+    }
+
+    .promo-close {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        border: 0;
+        background: rgba(255, 255, 255, 0.22);
+        color: #fff;
+        font-size: 13px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 2;
+        transition: background .2s;
+    }
+
+    .promo-close:hover {
+        background: rgba(255, 255, 255, 0.35);
+    }
+
+    /* Caixa de presente flutuante (lado esquerdo) */
+    #promo-gift-float {
+        position: fixed;
+        left: 16px;
+        bottom: 110px;
+        z-index: 9998;
+        display: none;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 16px;
+        font-family: 'Outfit', 'Segoe UI', Roboto, sans-serif;
+    }
+
+    #promo-gift-float.is-visible {
+        display: flex;
+    }
+
+    .promo-gift-btn {
+        position: relative;
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        border: 0;
+        background: linear-gradient(145deg, #2563eb, #1d4ed8);
+        color: #fff;
+        font-size: 23px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        box-shadow: 0 14px 26px -8px rgba(37, 99, 235, 0.65);
+        animation: giftPulse 2.6s ease-in-out infinite;
+    }
+
+    @keyframes giftPulse {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-6px); }
+    }
+
+    .promo-gift-badge {
+        position: absolute;
+        top: -6px;
+        right: -8px;
+        background: #f59e0b;
+        color: #1e293b;
+        font-size: 9px;
+        font-weight: 900;
+        padding: 3px 6px;
+        border-radius: 999px;
+        border: 2px solid #fff;
+        white-space: nowrap;
+    }
+
+    .promo-gift-tip {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        color: #1e293b;
+        font-size: 11px;
+        font-weight: 700;
+        padding: 6px 10px;
+        border-radius: 10px;
+        box-shadow: 0 8px 18px -8px rgba(15, 23, 42, 0.35);
+        max-width: 150px;
+        line-height: 1.25;
+    }
+
+    @media (max-width: 767px) {
+        #promo-gift-float { bottom: 82px; left: 12px; }
+        .promo-gift-btn { width: 50px; height: 50px; font-size: 20px; }
+        .promo-gift-tip { display: none; }
+        /* Na página de produto existe a barra fixa de compra acima do menu */
+        body.pd-page #promo-gift-float { bottom: 150px; }
+    }
+</style>
+
+<!-- Modal de Boas-vindas (R$ 20 de desconto no Pix) -->
+<div id="promo-overlay" role="dialog" aria-modal="true" aria-labelledby="promo-title">
+    <div class="promo-card">
+        <button type="button" class="promo-close" id="promo-close-x" aria-label="Fechar"><i class="fas fa-times"></i></button>
+        <div class="promo-card-top">
+            <div class="promo-gift-circle"><i class="fas fa-gift"></i></div>
+            <p class="promo-eyebrow">Oferta de boas-vindas</p>
+            <h2 class="promo-title" id="promo-title">
+                Você ganhou
+                <strong>R$ 20</strong>
+                <span class="promo-title-sub">de desconto</span>
+            </h2>
+        </div>
+        <div class="promo-card-body">
+            <p class="promo-desc">em qualquer produto, comprando acima de <strong>R$ 50,00</strong> no <strong>Pix</strong>.</p>
+            <a href="/produtos" class="promo-cta" id="promo-cta">
+                <i class="fas fa-tags"></i> Quero meu desconto
+            </a>
+            <button type="button" class="promo-later" id="promo-close-later">Agora não, obrigado</button>
+        </div>
+    </div>
+</div>
+
+<!-- Caixa de presente flutuante -->
+<div id="promo-gift-float">
+    <div class="promo-gift-tip">R$ 20 de desconto no Pix te esperando!</div>
+    <button type="button" class="promo-gift-btn" id="promo-gift-btn" aria-label="Ver meu desconto de R$ 20">
+        <i class="fas fa-gift"></i>
+        <span class="promo-gift-badge">R$ 20 OFF</span>
+    </button>
+</div>
+
+<script>
+    (function () {
+        var STORAGE_KEY = 'promo_modal_seen_v1';
+        var overlay = document.getElementById('promo-overlay');
+        var floating = document.getElementById('promo-gift-float');
+
+        if (!overlay || !floating) return;
+
+        function openModal() {
+            overlay.classList.add('is-open');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeModal(markSeen) {
+            overlay.classList.remove('is-open');
+            document.body.style.overflow = '';
+            floating.classList.add('is-visible');
+            if (markSeen) {
+                try { localStorage.setItem(STORAGE_KEY, '1'); } catch (e) {}
+            }
+        }
+
+        var seen = false;
+        try { seen = localStorage.getItem(STORAGE_KEY) === '1'; } catch (e) {}
+
+        if (seen) {
+            // Já visitou: mostra apenas a caixinha flutuante
+            floating.classList.add('is-visible');
+        } else {
+            // Primeira visita: abre o modal após 3 segundos
+            setTimeout(function () { openModal(); }, 3000);
+        }
+
+        var closeX = document.getElementById('promo-close-x');
+        var closeLater = document.getElementById('promo-close-later');
+        if (closeX) closeX.addEventListener('click', function () { closeModal(true); });
+        if (closeLater) closeLater.addEventListener('click', function () { closeModal(true); });
+
+        overlay.addEventListener('click', function (e) {
+            if (e.target === overlay) closeModal(true);
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && overlay.classList.contains('is-open')) closeModal(true);
+        });
+
+        document.getElementById('promo-gift-btn').addEventListener('click', openModal);
+
+        var cta = document.getElementById('promo-cta');
+        if (cta) {
+            cta.addEventListener('click', function () {
+                try { localStorage.setItem(STORAGE_KEY, '1'); } catch (e) {}
+            });
+        }
+    })();
+</script>

@@ -244,12 +244,88 @@
         margin: 0;
     }
 
+    .wa-chat-msg-title {
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #16a34a;
+        margin: 0 0 2px;
+        transition: opacity .18s ease;
+    }
+
     .wa-chat-msg-time {
         font-size: 10px;
         color: #16a34a;
         text-align: right;
         margin-top: 3px;
         font-weight: 500;
+    }
+
+    /* Mobile: mantém os elementos flutuantes acima da barra de navegação inferior */
+    @media (max-width: 767px) {
+        #sale-notification {
+            bottom: 80px;
+            left: 74px;
+            right: 88px;
+            max-width: none;
+            padding: 12px;
+        }
+
+        #sale-notification .sale-icon-box {
+            width: 38px;
+            height: 38px;
+            font-size: 15px;
+        }
+
+        /* WhatsApp vira um círculo à esquerda, acima da caixa de oferta */
+        .wa-floating-container {
+            left: 12px;
+            right: auto;
+            bottom: 142px;
+            align-items: flex-start;
+        }
+
+        .wa-floating-container .wa-chat-balloon {
+            display: none;
+        }
+
+        .wa-floating-container > a {
+            width: 52px !important;
+            height: 52px !important;
+            padding: 0 !important;
+            border-radius: 9999px !important;
+            justify-content: center !important;
+            gap: 0 !important;
+        }
+
+        .wa-floating-container > a > div:first-child {
+            width: 46px !important;
+            height: 46px !important;
+        }
+
+        .wa-floating-container > a > div:first-child img {
+            width: 44px !important;
+            height: 44px !important;
+        }
+
+        .wa-floating-container > a > div:last-child {
+            display: none !important;
+        }
+
+        .wa-floating-container > a > div:first-child span {
+            width: 13px !important;
+            height: 13px !important;
+        }
+
+        /* Página de produto: barra fixa de compra acima do menu inferior */
+        body.pd-page #sale-notification {
+            display: none !important;
+        }
+
+        body.pd-page .wa-floating-container {
+            bottom: 210px;
+        }
     }
 </style>
 
@@ -274,9 +350,11 @@
             <img src="/images/LogoHeader.png" alt="Logo" class="h-8 grayscale opacity-70 custom-footer-logo">
             <p class="text-sm custom-footer-copyright">© 2026 - Compras Livre Tec. Todos os direitos reservados.</p>
         </div>
-        <div class="flex flex-col sm:flex-row gap-6 items-center custom-footer-links">
-            <div class="text-xs flex gap-6 uppercase font-bold tracking-widest">
-                <a href="/termos" class="hover:text-white transition">Termos de Uso</a>
+        <div class="flex flex-col sm:flex-row gap-6 items-center custom-footer-links sm:pr-24">
+            <div class="text-xs flex flex-wrap justify-center gap-x-6 gap-y-2 uppercase font-bold tracking-widest">
+                <a href="/sobre" class="hover:text-white transition">Sobre nós</a>
+                <a href="/minhas-compras" class="hover:text-white transition">Minhas compras</a>
+                <a href="/termos" class="hover:text-white transition">Termos</a>
                 <a href="/privacidade" class="hover:text-white transition">Privacidade</a>
             </div>
             <div class="w-px h-4 bg-slate-700 hidden sm:block"></div>
@@ -353,6 +431,22 @@
             sessionStorage.setItem('wa_chat_closed', 'true');
         }
     }
+
+    // Título do balão alterna entre "1 nova mensagem" e o nome da loja
+    (function () {
+        const titles = ['1 nova mensagem', <%- JSON.stringify((locals.store && store.name) ? store.name : 'TecLivre') %>];
+        let index = 0;
+        setInterval(function () {
+            const el = document.getElementById('wa-chat-title');
+            if (!el) return;
+            el.style.opacity = '0';
+            setTimeout(function () {
+                index = (index + 1) % titles.length;
+                el.textContent = titles[index];
+                el.style.opacity = '1';
+            }, 180);
+        }, 4000);
+    })();
 </script>
 
 <!-- Floating WhatsApp Container (Flutuação perpétua) -->
@@ -363,6 +457,7 @@
         <a href="https://wa.me/5581985315669?text=Ol%C3%A1%2C%20posso%20te%20ajudar%20com%20isso%3F" target="_blank" class="wa-chat-body">
             <img src="/images/empresa/atendimento-crtech.jpg" alt="Atendente" class="wa-chat-avatar">
             <div class="wa-chat-msg-box">
+                <p class="wa-chat-msg-title" id="wa-chat-title">1 nova mensagem</p>
                 <p class="wa-chat-msg-text">Olá, posso te ajudar com isso?</p>
                 <div class="wa-chat-msg-time">Agora <i class="fas fa-check-double text-[9px]"></i></div>
             </div>
@@ -386,4 +481,8 @@
         </div>
     </a>
 </div>
+
+<% if (!locals.hidePromoGift) { %>
+<%- include('promo_gift') %>
+<% } %>
 

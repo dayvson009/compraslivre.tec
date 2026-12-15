@@ -38,6 +38,14 @@
         .product-card:hover {
             transform: translateY(-4px);
         }
+        /* Esconde atalhos flutuantes enquanto o menu de filtros estiver aberto */
+        @media (max-width: 1023px) {
+            body.filters-open .wa-floating-container,
+            body.filters-open #sale-notification,
+            body.filters-open #promo-gift-float {
+                display: none !important;
+            }
+        }
     </style>
     <!-- Meta Pixel Code -->
     <script>
@@ -77,213 +85,65 @@
 
     <%- include('partials/nav') %>
 
-    <%
-    // Encontra produtos específicos do banco para o banner
-    const bannerCorel = (typeof store !== 'undefined' && store.banner_product_id) ? products.find(p => p.id === store.banner_product_id) : (products.find(p => p.name.toLowerCase().includes('corel')) || products[0]);
-    const sideOffice = products.find(p => p.name.toLowerCase().includes('office'));
-    const sideAdobe = products.find(p => p.name.toLowerCase().includes('adobe') || p.name.toLowerCase().includes('creative cloud'));
-    const sidePromob = products.find(p => p.name.toLowerCase().includes('promob'));
-    const sideProteus = products.find(p => p.name.toLowerCase().includes('proteus'));
-
-    // Fallback caso não ache algum
-    const featuredFallback = products.filter(p => p.id !== (bannerCorel ? bannerCorel.id : '')).slice(0, 4);
-    const fOffice = sideOffice || featuredFallback[0];
-    const fAdobe = sideAdobe || featuredFallback[1];
-    const fPromob = sidePromob || featuredFallback[2];
-    const fProteus = sideProteus || featuredFallback[3];
-    %>
-
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-10">
         
-        <!-- Banner de Oferta Principal -->
-        <% if (bannerCorel) { %>
-            <% 
-            const bgImage = (locals.store && store.banner_background_image) ? store.banner_background_image : '/images/banner_corel.png';
-            %>
-            <section class="hidden lg:block mb-12 rounded-3xl border border-slate-800 p-6 sm:p-8 md:p-10 text-white relative overflow-hidden shadow-xl bg-cover bg-center" style="background-image: url('<%= bgImage %>')">
-                <!-- Luz de fundo decorativa -->
-                <div class="absolute -right-40 -top-40 w-96 h-96 bg-brand-500/10 rounded-full blur-3xl pointer-events-none"></div>
-                <div class="absolute -left-40 -bottom-40 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
-
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
-                    <!-- Detalhes do Produto (Col 5) -->
-                    <div class="lg:col-span-5 flex flex-col justify-center text-center lg:text-left">
-                        <span class="inline-flex items-center gap-1 bg-amber-500/20 border border-amber-500/30 text-amber-400 font-bold px-3 py-1 rounded-full text-[10px] uppercase tracking-wider w-fit mx-auto lg:mx-0 mb-4">
-                            <i class="fas fa-fire"></i> Mais Vendido
-                        </span>
-                        
-                        <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white mb-2 leading-none">
-                            <%= (locals.store && store.banner_title) ? store.banner_title : bannerCorel.name %>
-                        </h2>
-                        
-                        <p class="text-xs sm:text-sm text-slate-400 mb-6 leading-relaxed">
-                            <%= (locals.store && store.banner_subtitle) ? store.banner_subtitle : 'Licença vitalícia • Ativação original\nEntrega imediata no seu e-mail' %>
-                        </p>
-
-                        <!-- Selos de Confiança -->
-                        <div class="flex flex-wrap justify-center lg:justify-start gap-3 text-[10px] text-slate-300 font-semibold mb-6">
-                            <span class="flex items-center gap-1 bg-slate-800/60 px-2.5 py-1 rounded-md border border-slate-700/50">
-                                <i class="fas fa-check text-sky-400 text-[9px]"></i> Licença Vitalícia
-                            </span>
-                            <span class="flex items-center gap-1 bg-slate-800/60 px-2.5 py-1 rounded-md border border-slate-700/50">
-                                <i class="fas fa-check text-sky-400 text-[9px]"></i> Ativação Original
-                            </span>
-                            <span class="flex items-center gap-1 bg-slate-800/60 px-2.5 py-1 rounded-md border border-slate-700/50">
-                                <i class="fas fa-check text-sky-400 text-[9px]"></i> Suporte Especializado
-                            </span>
-                        </div>
-
-                        <!-- Preço & Ação -->
-                        <div class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 mb-6">
-                            <div class="text-center sm:text-left">
-                                <% if (bannerCorel.priceBefore) { %>
-                                    <p class="text-xs text-slate-500 line-through">De R$ <%= bannerCorel.priceBefore.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) %></p>
-                                <% } %>
-                                <p class="text-2xl font-black text-emerald-400">
-                                    <span class="text-slate-400 font-normal text-xs mr-0.5">Por</span> 
-                                    R$ <%= bannerCorel.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) %>
-                                </p>
-                            </div>
-                            <a href="/produto/<%= bannerCorel.id %>" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black py-3 px-8 rounded-2xl text-sm transition-all duration-200 shadow-lg shadow-emerald-500/20 hover:shadow-emerald-500/35 flex items-center gap-2">
-                                Comprar agora <i class="fas fa-arrow-right"></i>
-                            </a>
-                        </div>
-
-                        <!-- Temporizador -->
-                        <div class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 pt-4 border-t border-slate-800/80">
-                            <span class="text-xs text-slate-400 font-semibold uppercase tracking-wider">Oferta termina em:</span>
-                            <div class="flex items-center gap-2 font-mono text-sm text-white">
-                                <div class="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1 min-w-[36px] text-center" id="timer-hours">08</div>
-                                <span class="text-slate-600">:</span>
-                                <div class="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1 min-w-[36px] text-center" id="timer-minutes">45</div>
-                                <span class="text-slate-600">:</span>
-                                <div class="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1 min-w-[36px] text-center" id="timer-seconds">32</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Caixa 3D (Col 4) -->
-                    <div class="lg:col-span-4 flex items-center justify-center py-4">
-                        <% if (!bgImage || !bgImage.includes('banner_corel')) { %>
-                            <div class="relative max-w-[240px] group cursor-pointer" onclick="window.location.href='/produto/<%= bannerCorel.id %>'">
-                                <div class="absolute inset-0 bg-emerald-500/20 rounded-full blur-2xl group-hover:bg-emerald-500/35 transition-all duration-300"></div>
-                                <img src="<%= getImageUrl(bannerCorel.image) %>" alt="<%= bannerCorel.name %>" class="relative z-10 max-h-64 object-contain drop-shadow-[0_20px_30px_rgba(0,0,0,0.6)] transition-transform duration-300 group-hover:scale-105">
-                            </div>
-                        <% } %>
-                    </div>
-
-                    <!-- Produtos Flutuantes (Col 3) -->
-                    <div class="lg:col-span-3 flex flex-col gap-3">
-                        
-                        <!-- Office -->
-                        <% if (fOffice) { %>
-                            <div onclick="window.location.href='/produto/<%= fOffice.id %>'" class="bg-slate-900/40 hover:bg-slate-900/80 border border-slate-800/80 hover:border-slate-700/80 rounded-2xl p-3 flex items-center justify-between gap-3 transition-all duration-200 cursor-pointer group">
-                                <div class="flex items-center gap-3">
-                                    <div class="w-10 h-10 rounded-xl bg-slate-850 p-1 flex items-center justify-center shrink-0 border border-slate-800">
-                                        <img src="<%= getImageUrl(fOffice.image) %>" alt="" class="max-w-full max-h-full object-contain">
-                                    </div>
-                                    <div class="text-left">
-                                        <h4 class="text-xs font-bold text-white line-clamp-1"><%= fOffice.name %></h4>
-                                        <p class="text-[10px] text-slate-400 mt-0.5">A partir de <span class="text-emerald-400 font-bold">R$ <%= fOffice.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) %></span></p>
-                                    </div>
-                                </div>
-                                <i class="fas fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition-colors mr-1"></i>
-                            </div>
-                        <% } %>
-
-                        <!-- Adobe -->
-                        <% if (fAdobe) { %>
-                            <div onclick="window.location.href='/produto/<%= fAdobe.id %>'" class="bg-slate-900/40 hover:bg-slate-900/80 border border-slate-800/80 hover:border-slate-700/80 rounded-2xl p-3 flex items-center justify-between gap-3 transition-all duration-200 cursor-pointer group">
-                                <div class="flex items-center gap-3">
-                                    <div class="w-10 h-10 rounded-xl bg-slate-850 p-1 flex items-center justify-center shrink-0 border border-slate-800">
-                                        <img src="<%= getImageUrl(fAdobe.image) %>" alt="" class="max-w-full max-h-full object-contain">
-                                    </div>
-                                    <div class="text-left">
-                                        <h4 class="text-xs font-bold text-white line-clamp-1"><%= fAdobe.name %></h4>
-                                        <p class="text-[10px] text-slate-400 mt-0.5">A partir de <span class="text-emerald-400 font-bold">R$ <%= fAdobe.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) %></span></p>
-                                    </div>
-                                </div>
-                                <i class="fas fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition-colors mr-1"></i>
-                            </div>
-                        <% } %>
-
-                        <!-- Promob -->
-                        <% if (fPromob) { %>
-                            <div onclick="window.location.href='/produto/<%= fPromob.id %>'" class="bg-slate-900/40 hover:bg-slate-900/80 border border-slate-800/80 hover:border-slate-700/80 rounded-2xl p-3 flex items-center justify-between gap-3 transition-all duration-200 cursor-pointer group">
-                                <div class="flex items-center gap-3">
-                                    <div class="w-10 h-10 rounded-xl bg-slate-850 p-1 flex items-center justify-center shrink-0 border border-slate-800">
-                                        <img src="<%= getImageUrl(fPromob.image) %>" alt="" class="max-w-full max-h-full object-contain">
-                                    </div>
-                                    <div class="text-left">
-                                        <h4 class="text-xs font-bold text-white line-clamp-1"><%= fPromob.name %></h4>
-                                        <p class="text-[10px] text-slate-400 mt-0.5">A partir de <span class="text-emerald-400 font-bold">R$ <%= fPromob.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) %></span></p>
-                                    </div>
-                                </div>
-                                <i class="fas fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition-colors mr-1"></i>
-                            </div>
-                        <% } %>
-
-                        <!-- Proteus -->
-                        <% if (fProteus) { %>
-                            <div onclick="window.location.href='/produto/<%= fProteus.id %>'" class="bg-slate-900/40 hover:bg-slate-900/80 border border-slate-800/80 hover:border-slate-700/80 rounded-2xl p-3 flex items-center justify-between gap-3 transition-all duration-200 cursor-pointer group">
-                                <div class="flex items-center gap-3">
-                                    <div class="w-10 h-10 rounded-xl bg-slate-850 p-1 flex items-center justify-center shrink-0 border border-slate-800">
-                                        <img src="<%= getImageUrl(fProteus.image) %>" alt="" class="max-w-full max-h-full object-contain">
-                                    </div>
-                                    <div class="text-left">
-                                        <h4 class="text-xs font-bold text-white line-clamp-1"><%= fProteus.name %></h4>
-                                        <p class="text-[10px] text-slate-400 mt-0.5">A partir de <span class="text-emerald-400 font-bold">R$ <%= fProteus.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) %></span></p>
-                                    </div>
-                                </div>
-                                <i class="fas fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition-colors mr-1"></i>
-                            </div>
-                        <% } %>
-
-                    </div>
-                </div>
-            </section>
-
-            <!-- Script do Temporizador -->
-            <script>
-                document.addEventListener('DOMContentLoaded', () => {
-                    let totalSeconds = (8 * 3600) + (45 * 60) + 32;
-
-                    function updateTimer() {
-                        if (totalSeconds <= 0) {
-                            totalSeconds = (8 * 3600) + (45 * 60) + 32;
-                        }
-
-                        const hours = Math.floor(totalSeconds / 3600);
-                        const minutes = Math.floor((totalSeconds % 3600) / 60);
-                        const seconds = totalSeconds % 60;
-
-                        document.getElementById('timer-hours').innerText = String(hours).padStart(2, '0');
-                        document.getElementById('timer-minutes').innerText = String(minutes).padStart(2, '0');
-                        document.getElementById('timer-seconds').innerText = String(seconds).padStart(2, '0');
-
-                        totalSeconds--;
-                    }
-
-                    updateTimer();
-                    setInterval(updateTimer, 1000);
-                });
-            </script>
-        <% } %>
-
         <!-- Header Catalogo -->
-        <div class="mb-10 text-center md:text-left">
-            <h1 class="text-3xl font-extrabold tracking-tight text-slate-900">
+        <div class="mb-5 lg:mb-8 text-center md:text-left">
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
                 Catálogo de Softwares
             </h1>
-            <p class="mt-2 text-base text-slate-500">
+            <p class="mt-1 text-sm sm:text-base text-slate-500">
                 Instalação e suporte remoto especializado incluído em todas as licenças.
             </p>
+        </div>
+
+        <!-- Toolbar de filtros (mobile, fixa abaixo do cabeçalho) -->
+        <div class="lg:hidden sticky z-30 -mx-4 px-4 py-2 mb-4 bg-white/95 backdrop-blur border-y border-slate-200 shadow-sm"
+             id="mobile-filter-toolbar"
+             style="top: var(--topnav-h, 56px);">
+            <div class="flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <h2 class="text-sm font-extrabold text-slate-900 truncate" id="mobile-catalog-title">Todos os produtos</h2>
+                    <p class="text-[11px] text-slate-400 font-medium truncate" id="mobile-products-count">Exibindo <%= products.length %> softwares</p>
+                </div>
+                <button type="button" onclick="openFilters()"
+                        class="relative shrink-0 inline-flex items-center gap-2 border-2 border-blue-600 text-blue-600 hover:bg-blue-50 font-bold text-xs px-3 py-2 rounded-xl transition">
+                    <i class="fas fa-sliders"></i> Filtros
+                    <% if (filters.category || filters.system) { %>
+                    <span class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-blue-600 text-white text-[9px] font-black flex items-center justify-center">
+                        <%= (filters.category ? 1 : 0) + (filters.system ? 1 : 0) %>
+                    </span>
+                    <% } %>
+                </button>
+            </div>
+
+            <% if (filters.category || filters.system) { %>
+            <%
+                const activeCat = (typeof categories !== 'undefined' && categories) ? categories.find(c => String(c.id) === String(filters.category)) : null;
+            %>
+            <div class="flex items-center gap-2 mt-2 overflow-x-auto pb-0.5">
+                <% if (filters.system) { %>
+                <a href="<%= getFilterUrl({ system: '' }) %>"
+                   class="inline-flex items-center gap-1.5 shrink-0 bg-blue-50 text-blue-700 border border-blue-100 text-[11px] font-bold px-2.5 py-1 rounded-full">
+                    <%= filters.system %> <i class="fas fa-times text-[9px]"></i>
+                </a>
+                <% } %>
+                <% if (filters.category) { %>
+                <a href="<%= getFilterUrl({ category: '' }) %>"
+                   class="inline-flex items-center gap-1.5 shrink-0 bg-blue-50 text-blue-700 border border-blue-100 text-[11px] font-bold px-2.5 py-1 rounded-full">
+                    <span class="max-w-[140px] truncate"><%= activeCat ? activeCat.name : filters.category %></span>
+                    <i class="fas fa-times text-[9px]"></i>
+                </a>
+                <% } %>
+                <a href="/produtos" class="shrink-0 text-[11px] font-bold text-rose-500 px-1">Limpar</a>
+            </div>
+            <% } %>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-4 gap-8">
             
             <!-- Barra Lateral de Filtros -->
-            <aside class="space-y-6">
+            <aside class="hidden lg:block space-y-6">
                 
                 <!-- OS Filter -->
                 <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
@@ -346,8 +206,8 @@
             <!-- Grid de Produtos -->
             <div class="lg:col-span-3">
                 
-                <!-- Header "Todos os produtos" com Buscar Integrado -->
-                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <!-- Header "Todos os produtos" com Buscar Integrado (desktop) -->
+                <div class="hidden lg:flex bg-white rounded-2xl p-5 shadow-sm border border-slate-100 mb-6 flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
                         <h2 class="text-lg font-bold text-slate-900" id="catalog-title">Todos os produtos</h2>
                         <p class="text-xs text-slate-400 font-medium mt-0.5" id="products-count-label">Exibindo <%= products.length %> softwares</p>
@@ -518,6 +378,83 @@
 
         </div>
 
+        <!-- Drawer de filtros (mobile) -->
+        <div id="filter-overlay" class="lg:hidden fixed inset-0 bg-slate-900/60 z-[60] hidden" onclick="closeFilters()"></div>
+
+        <div id="filter-sheet"
+             class="lg:hidden fixed inset-x-0 bottom-0 z-[61] bg-white rounded-t-3xl max-h-[86vh] overflow-y-auto translate-y-full transition-transform duration-300 shadow-2xl"
+             style="padding-bottom: env(safe-area-inset-bottom);">
+            <div class="sticky top-0 bg-white px-5 pt-4 pb-3 border-b border-slate-100 flex items-center justify-between gap-3">
+                <div>
+                    <h3 class="font-extrabold text-slate-900">Filtrar produtos</h3>
+                    <p class="text-[11px] text-slate-400"><%= products.length %> softwares encontrados</p>
+                </div>
+                <button type="button" onclick="closeFilters()"
+                        class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-6">
+                <!-- Sistema Operacional -->
+                <div>
+                    <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-3 flex items-center gap-2">
+                        <i class="fas fa-desktop text-brand-500"></i> Sistema Operacional
+                    </h4>
+                    <div class="grid grid-cols-3 gap-2">
+                        <a href="<%= getFilterUrl({ system: '' }) %>"
+                           class="flex flex-col items-center justify-center py-3 px-1 rounded-xl border text-center transition-all <%= !filters.system ? 'bg-brand-50 border-brand-200 text-brand-600 font-bold' : 'border-slate-200 text-slate-500' %>">
+                            <span class="text-xs">Todos</span>
+                        </a>
+                        <a href="<%= getFilterUrl({ system: 'Windows' }) %>"
+                           class="flex flex-col items-center justify-center py-3 px-1 rounded-xl border text-center transition-all <%= filters.system === 'Windows' ? 'bg-brand-50 border-brand-200 text-brand-600 font-bold' : 'border-slate-200 text-slate-500' %>">
+                            <i class="fab fa-windows text-base mb-1 <%= filters.system === 'Windows' ? 'text-brand-500' : 'text-slate-400' %>"></i>
+                            <span class="text-[10px]">Windows</span>
+                        </a>
+                        <a href="<%= getFilterUrl({ system: 'Mac' }) %>"
+                           class="flex flex-col items-center justify-center py-3 px-1 rounded-xl border text-center transition-all <%= filters.system === 'Mac' ? 'bg-brand-50 border-brand-200 text-brand-600 font-bold' : 'border-slate-200 text-slate-500' %>">
+                            <i class="fab fa-apple text-base mb-1 <%= filters.system === 'Mac' ? 'text-brand-500' : 'text-slate-400' %>"></i>
+                            <span class="text-[10px]">macOS</span>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Categorias -->
+                <div>
+                    <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-3 flex items-center gap-2">
+                        <i class="fas fa-tags text-brand-500"></i> Categorias
+                    </h4>
+                    <div class="space-y-1.5">
+                        <a href="<%= getFilterUrl({ category: '' }) %>"
+                           class="flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition-all <%= !filters.category ? 'bg-brand-50 text-brand-600 font-bold' : 'text-slate-600 hover:bg-slate-50' %>">
+                            <span>Todas as categorias</span>
+                            <i class="fas fa-check text-xs <%= !filters.category ? '' : 'opacity-0' %>"></i>
+                        </a>
+                        <% if (typeof categories !== 'undefined' && categories.length > 0) { %>
+                            <% categories.forEach(cat => { %>
+                                <a href="<%= getFilterUrl({ category: cat.id }) %>"
+                                   class="flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition-all <%= String(filters.category) === String(cat.id) ? 'bg-brand-50 text-brand-600 font-bold' : 'text-slate-600 hover:bg-slate-50' %>">
+                                    <span><%= cat.name %></span>
+                                    <i class="fas fa-check text-xs <%= String(filters.category) === String(cat.id) ? '' : 'opacity-0' %>"></i>
+                                </a>
+                            <% }) %>
+                        <% } %>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sticky bottom-0 bg-white border-t border-slate-100 px-5 py-3 flex gap-2.5">
+                <a href="/produtos"
+                   class="flex-1 text-center bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs py-3 rounded-xl transition">
+                    Limpar filtros
+                </a>
+                <button type="button" onclick="closeFilters()"
+                        class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs py-3 rounded-xl transition">
+                    Ver resultados
+                </button>
+            </div>
+        </div>
+
     </main>
 
     <%- include('partials/footer') %>
@@ -583,9 +520,15 @@
             // Altera o título da página e contador
             const title = document.getElementById('catalog-title');
             if (title) title.innerText = 'Meus Favoritos';
-            
+
+            const mobileTitle = document.getElementById('mobile-catalog-title');
+            if (mobileTitle) mobileTitle.innerText = 'Meus Favoritos';
+
             const countLabel = document.getElementById('products-count-label');
             if (countLabel) countLabel.innerText = `${visibleCount} softwares favoritados`;
+
+            const mobileCount = document.getElementById('mobile-products-count');
+            if (mobileCount) mobileCount.innerText = `${visibleCount} softwares favoritados`;
 
             // Trata empty state de favoritos
             const emptyState = document.getElementById('no-favorites-state');
@@ -609,8 +552,14 @@
             const title = document.getElementById('catalog-title');
             if (title) title.innerText = 'Todos os produtos';
 
+            const mobileTitle = document.getElementById('mobile-catalog-title');
+            if (mobileTitle) mobileTitle.innerText = 'Todos os produtos';
+
             const countLabel = document.getElementById('products-count-label');
             if (countLabel) countLabel.innerText = 'Exibindo <%= products.length %> softwares';
+
+            const mobileCount = document.getElementById('mobile-products-count');
+            if (mobileCount) mobileCount.innerText = 'Exibindo <%= products.length %> softwares';
 
             const emptyState = document.getElementById('no-favorites-state');
             const grid = document.getElementById('products-grid');
@@ -648,6 +597,44 @@
 
         // Event listener disparado quando clica em favoritos já estando no catálogo
         window.addEventListener('filter-favorites', filterByFavorites);
+
+        // ===== Filtros (menu mobile) =====
+        function openFilters() {
+            const overlay = document.getElementById('filter-overlay');
+            const sheet = document.getElementById('filter-sheet');
+            if (!overlay || !sheet) return;
+            overlay.classList.remove('hidden');
+            sheet.classList.remove('translate-y-full');
+            document.body.style.overflow = 'hidden';
+            document.body.classList.add('filters-open');
+        }
+
+        function closeFilters() {
+            const overlay = document.getElementById('filter-overlay');
+            const sheet = document.getElementById('filter-sheet');
+            if (!overlay || !sheet) return;
+            overlay.classList.add('hidden');
+            sheet.classList.add('translate-y-full');
+            document.body.style.overflow = '';
+            document.body.classList.remove('filters-open');
+        }
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') closeFilters();
+        });
+
+        // Mantém a barra de filtros colada logo abaixo do cabeçalho fixo
+        (function () {
+            function syncHeaderHeight() {
+                const header = document.getElementById('site-main-header');
+                if (header) {
+                    document.documentElement.style.setProperty('--topnav-h', header.offsetHeight + 'px');
+                }
+            }
+            syncHeaderHeight();
+            window.addEventListener('resize', syncHeaderHeight);
+            window.addEventListener('load', syncHeaderHeight);
+        })();
 
         document.addEventListener('DOMContentLoaded', () => {
             updateFavoritesUI();

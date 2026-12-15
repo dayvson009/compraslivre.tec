@@ -3,7 +3,7 @@ const express = require('express');
 const bodyParser = require('body-parser');
 const crypto = require('crypto');
 const { Pool } = require('pg');
-const { MercadoPagoConfig, Payment } = require('mercadopago');
+const { MercadoPagoConfig, Payment, Preference } = require('mercadopago');
 const session = require('express-session');
 const fs = require('fs');
 const path = require('path');
@@ -403,6 +403,9 @@ async function initSchema() {
 	await pool.query(`ALTER TABLE customer_logs ADD COLUMN IF NOT EXISTS ip_address TEXT;`);
 	await pool.query(`ALTER TABLE customer_logs ADD COLUMN IF NOT EXISTS device TEXT;`);
 	await pool.query(`ALTER TABLE payments ADD COLUMN IF NOT EXISTS device TEXT;`);
+	await pool.query(`ALTER TABLE payments ADD COLUMN IF NOT EXISTS discount_cents INTEGER DEFAULT 0;`);
+	await pool.query(`ALTER TABLE payments ADD COLUMN IF NOT EXISTS customer_name TEXT;`);
+	await pool.query(`ALTER TABLE payments ADD COLUMN IF NOT EXISTS preference_id TEXT;`);
 
 
 	// --- SEED DE DADOS INICIAIS ---
@@ -683,7 +686,7 @@ function startPendingPoller() {
 				if (!pid) continue;
 
 				// Se o método for cartão ou o ID não for numérico (Mercado Pago), ignora
-				if (method === 'credit_card' || !pid || !/^\d+$/.test(pid)) {
+				if (method === 'credit_card' || method === 'card' || !pid || !/^\d+$/.test(pid)) {
 					continue;
 				}
 
@@ -726,6 +729,23 @@ function getPaymentInstance(accessToken) {
 	const tokenToUse = accessToken || process.env.MP_ACCESS_TOKEN || 'TEST-XXXXXXXXXX';
 	const client = new MercadoPagoConfig({ accessToken: tokenToUse });
 	return new Payment(client);
+}
+
+// Base pública para back_urls/webhooks do Mercado Pago.
+// A loja atende vários domínios, então prioriza o host da requisição (quando é um domínio real).
+function getPublicBase(req) {
+	const envBase = String(process.env.BASE_URL_PUBLICA || '').trim().replace(/\/+$/, '');
+	const host = (req && req.get) ? String(req.get('host') || '').trim() : '';
+	const isLocalOrIp = !host ||
+		host.startsWith('localhost') ||
+		host.startsWith('127.') ||
+		host.startsWith('0.0.0.0') ||
+		/^\d{1,3}(\.\d{1,3}){3}(:\d+)?$/.test(host);
+	if (!isLocalOrIp) {
+		const proto = (req && req.protocol) ? req.protocol : 'https';
+		return `${proto}://${host}`;
+	}
+	return envBase;
 }
 
 // Util: gera token curto para acesso
@@ -804,10 +824,37 @@ app.get('/config', (req, res) => {
 	});
 });
 
-// Home - lista de produtos
+// Home - vitrine da loja
 app.get('/', async (req, res) => {
-	const activeProducts = await getActiveProducts();
-	res.render('home', { products: activeProducts });
+	try {
+		const activeProducts = await getActiveProducts();
+		const categories = await getAllCategories();
+
+		// Contagem de produtos ativos por categoria (para os cards de categoria)
+		const countByCategory = activeProducts.reduce((acc, p) => {
+			if (p.categoryId) acc[p.categoryId] = (acc[p.categoryId] || 0) + 1;
+			return acc;
+		}, {});
+		const categoriesWithCount = categories.map(c => ({
+			...c,
+			count: countByCategory[c.id] || 0
+		}));
+
+		// Produtos em oferta (com preço "de/por") ordenados pelo maior desconto
+		const deals = activeProducts
+			.filter(p => Number(p.priceBefore) > Number(p.price))
+			.sort((a, b) => (1 - a.price / a.priceBefore) - (1 - b.price / b.priceBefore))
+			.reverse();
+
+		res.render('home', {
+			products: activeProducts,
+			categories: categoriesWithCount,
+			deals
+		});
+	} catch (e) {
+		console.error('Erro ao carregar a home:', e);
+		res.status(500).send('Erro ao carregar a loja.');
+	}
 });
 
 // Página de todos os produtos
@@ -870,6 +917,16 @@ app.get('/termos', (req, res) => {
 // Política de Privacidade
 app.get('/privacidade', (req, res) => {
 	res.render('privacidade');
+});
+
+// Sobre nós
+app.get('/sobre', (req, res) => {
+	res.render('sobre');
+});
+
+// Área do cliente (em construção)
+app.get('/minhas-compras', (req, res) => {
+	res.render('minhas_compras');
 });
 
 
@@ -1569,13 +1626,23 @@ app.post('/buy/:id', async (req, res) => {
 			}
 		}
 
+		// Forma de pagamento escolhida na página do produto (pix | card)
+		const requestedMethod = (req.body && req.body.payment_method) ? String(req.body.payment_method) : 'pix';
+		const paymentMethod = requestedMethod === 'card' ? 'card' : 'pix';
+
+		// Desconto de boas-vindas: R$ 20 somente no Pix em compras a partir de R$ 50
+		const rawDiscount = req.body ? req.body.useDiscount : false;
+		const wantsDiscount = rawDiscount === true || rawDiscount === 'true' || rawDiscount === 'on' || rawDiscount === 1 || rawDiscount === '1';
+		const baseCents = Math.round(amount * 100);
+		const discountCents = (paymentMethod === 'pix' && wantsDiscount && baseCents >= 5000) ? 2000 : 0;
+
 		// Redireciona para o checkout unificado (Pix e Cartão)
 		const accessToken = generateAccessToken();
 		const finalTarget = `/funil/${accessToken}`;
 		await pool.query(
-			`INSERT INTO payments (amount, description, target_url, access_token, status, email, product_url, whatsapp, product_name, store_slug, ip_address, device, product_id)
-			 VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7, $8, $9, $10, $11, $12)`,
-			[Math.round(amount * 100), description, finalTarget, accessToken, email || null, product.urlProduto || null, whatsapp || null, product.name || null, storeSlug, clientIp, clientDevice, product.id]
+			`INSERT INTO payments (amount, description, target_url, access_token, status, email, product_url, whatsapp, product_name, store_slug, ip_address, device, product_id, payment_method, discount_cents)
+			 VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+			[baseCents, description, finalTarget, accessToken, email || null, product.urlProduto || null, whatsapp || null, product.name || null, storeSlug, clientIp, clientDevice, product.id, paymentMethod, discountCents]
 		);
 		return res.redirect(`/checkout/${accessToken}`);
 	} catch (err) {
@@ -1602,11 +1669,23 @@ app.get('/checkout/:token', async (req, res) => {
 		}
 		if (!product) return res.status(404).send('Produto não encontrado');
 
+		if (row.status === 'paid') return res.redirect(`/acesso/${token}`);
+
+		const method = (row.payment_method === 'card' || row.payment_method === 'credit_card') ? 'card' : 'pix';
+		const baseCents = Number(row.amount) || 0;
+		const storedDiscount = (method === 'pix' && baseCents >= 5000) ? (Number(row.discount_cents) || 0) : 0;
+
 		return res.render('checkout_payment', {
 			payment: row,
 			product,
-			amount: row.amount / 100,
+			amount: baseCents / 100,
+			method,
+			customerName: row.customer_name || '',
+			promoDiscount: 20,
+			promoMin: 50,
+			discountCents: storedDiscount,
 			token,
+			hidePromoGift: true,
 			mpPublicKey: req.store.mp_public_key || process.env.MP_PUBLIC_KEY || ''
 		});
 	} catch (err) {
@@ -1626,7 +1705,23 @@ app.post('/checkout/pix/:token', async (req, res) => {
 		const row = rows[0];
 		if (!row) return res.status(404).json({ error: 'Checkout não encontrado' });
 
-		const amount = row.amount / 100;
+		// Desconto de boas-vindas definido na página do produto (Pix em compras a partir de R$ 50)
+		const PROMO_MIN_CENTS = 5000;
+		const PROMO_DISCOUNT_CENTS = 2000;
+		const baseCents = Number(row.amount) || 0;
+		let discountCents = (baseCents >= PROMO_MIN_CENTS)
+			? Math.min(Number(row.discount_cents) || 0, PROMO_DISCOUNT_CENTS)
+			: 0;
+
+		// Compatibilidade: sessões antigas podiam enviar o desconto pelo corpo da requisição
+		if (discountCents === 0 && req.body && req.body.useDiscount && baseCents >= PROMO_MIN_CENTS) {
+			const rawDiscount = req.body.useDiscount;
+			if (rawDiscount === true || rawDiscount === 'true' || rawDiscount === 'on' || rawDiscount === 1 || rawDiscount === '1') {
+				discountCents = PROMO_DISCOUNT_CENTS;
+			}
+		}
+
+		const amount = (baseCents - discountCents) / 100;
 
 		// Cria o Pix no Mercado Pago
 		const transactionAmount = Number(amount.toFixed(2));
@@ -1634,25 +1729,33 @@ app.post('/checkout/pix/:token', async (req, res) => {
 
 		let email = row.email;
 		let whatsapp = row.whatsapp;
+		let customerName = row.customer_name || '';
 		if (req.body.email && req.body.email.trim() !== '') {
 			email = req.body.email.trim();
 		}
 		if (req.body.whatsapp && req.body.whatsapp.trim() !== '') {
 			whatsapp = req.body.whatsapp.trim();
 		}
+		if (req.body.name && String(req.body.name).trim() !== '') {
+			customerName = String(req.body.name).trim();
+		}
 
 		// Atualizar banco com os dados preenchidos no checkout
-		if (email !== row.email || whatsapp !== row.whatsapp) {
+		if (email !== row.email || whatsapp !== row.whatsapp || customerName !== (row.customer_name || '')) {
 			await pool.query(
-				`UPDATE payments SET email = $1, whatsapp = $2 WHERE access_token = $3`,
-				[email, whatsapp, token]
-			).catch(e => console.error('Erro ao atualizar email/whatsapp no pagamento:', e));
+				`UPDATE payments SET email = $1, whatsapp = $2, customer_name = $3 WHERE access_token = $4`,
+				[email, whatsapp, customerName || null, token]
+			).catch(e => console.error('Erro ao atualizar dados do cliente no pagamento:', e));
 		}
+
+		const nameParts = customerName ? customerName.split(' ').filter(Boolean) : [];
+		const payerFirstName = nameParts.length > 0 ? nameParts[0] : (email ? email.split('@')[0] : 'Cliente');
+		const payerLastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : 'ComprasLivre';
 
 		const payerPayload = {
 			email: email || 'cliente@compraslivre.tec',
-			first_name: (email ? email.split('@')[0] : 'Cliente'),
-			last_name: 'ComprasLivre',
+			first_name: payerFirstName,
+			last_name: payerLastName,
 			identification: {
 				type: 'CPF',
 				number: req.body.cpf ? req.body.cpf.replace(/\D/g, '') : '19119119100'
@@ -1662,12 +1765,14 @@ app.post('/checkout/pix/:token', async (req, res) => {
 		const requestBody = {
 			transaction_amount: transactionAmount,
 			payment_method_id: 'pix',
-			description: row.description || 'PIX ComprasLivre',
+			description: discountCents > 0
+				? `${row.description || 'PIX ComprasLivre'} (desconto de R$ ${(discountCents / 100).toFixed(2)} no Pix)`
+				: (row.description || 'PIX ComprasLivre'),
 			payer: payerPayload
 		};
 
-		if (process.env.BASE_URL_PUBLICA) {
-			requestBody.notification_url = `${process.env.BASE_URL_PUBLICA.replace(/\/$/, '')}/webhook/mercadopago`;
+		if (getPublicBase(req)) {
+			requestBody.notification_url = `${getPublicBase(req)}/webhook/mercadopago`;
 		}
 
 		console.log('Criando pagamento PIX no checkout (Mercado Pago)...', { description: requestBody.description, amount: transactionAmount });
@@ -1687,8 +1792,8 @@ app.post('/checkout/pix/:token', async (req, res) => {
 
 		// Atualiza o banco de dados local
 		await pool.query(
-			`UPDATE payments SET payment_id = $1, payment_method = 'pix' WHERE access_token = $2`,
-			[paymentId.toString(), token]
+			`UPDATE payments SET payment_id = $1, payment_method = 'pix', discount_cents = $3 WHERE access_token = $2`,
+			[paymentId.toString(), token, discountCents]
 		);
 
 		return res.json({
@@ -1697,12 +1802,176 @@ app.post('/checkout/pix/:token', async (req, res) => {
 			qr_code: qrCode,
 			qr_code_base64: qrCodeBase64,
 			status: 'pending',
+			total: transactionAmount,
+			discount: discountCents / 100,
 			acesso_url: `/acesso/${token}`,
 			status_url: `/status/${paymentId}`
 		});
 	} catch (err) {
 		console.error('Erro ao gerar Pix no checkout:', err.message || err);
 		return res.status(500).json({ error: err.message || 'Erro ao gerar Pix' });
+	}
+});
+
+// POST /checkout/preference/:token - Checkout Pro (cartão) no Mercado Pago
+app.post('/checkout/preference/:token', async (req, res) => {
+	try {
+		const { token } = req.params;
+		const { rows } = await pool.query(`SELECT * FROM payments WHERE access_token = $1`, [token]);
+		const row = rows[0];
+		if (!row) return res.status(404).json({ error: 'Checkout não encontrado' });
+		if (row.status === 'paid') return res.json({ success: true, paid: true, acesso_url: `/acesso/${token}` });
+
+		const amount = (Number(row.amount) || 0) / 100;
+		if (amount <= 0) return res.status(400).json({ error: 'Valor do pedido inválido.' });
+
+		const email = String(req.body.email || row.email || '').trim();
+		if (!email) return res.status(400).json({ error: 'Informe um e-mail válido para continuar.' });
+
+		const whatsapp = String(req.body.whatsapp || row.whatsapp || '').trim();
+		const customerName = String(req.body.name || row.customer_name || '').trim();
+		const cpf = req.body.cpf ? String(req.body.cpf).replace(/\D/g, '') : '';
+
+		await pool.query(
+			`UPDATE payments SET email = $1, whatsapp = $2, customer_name = $3, payment_method = 'card' WHERE access_token = $4`,
+			[email, whatsapp || null, customerName || null, token]
+		);
+
+		const publicBase = getPublicBase(req);
+		const accessToken = (req.store && req.store.mp_access_token) || process.env.MP_ACCESS_TOKEN;
+		if (!accessToken) throw new Error('Token do Mercado Pago não configurado.');
+
+		const client = new MercadoPagoConfig({ accessToken });
+		const preference = new Preference(client);
+
+		const preferenceBody = {
+			items: [{
+				id: String(row.product_id || token),
+				title: row.description || 'Pedido Compras Livre Tec',
+				description: row.product_name || undefined,
+				quantity: 1,
+				currency_id: 'BRL',
+				unit_price: Number(amount.toFixed(2))
+			}],
+			payer: {
+				email
+			},
+			external_reference: token,
+			notification_url: `${publicBase}/webhook/mercadopago`,
+			back_urls: {
+				success: `${publicBase}/checkout/retorno/${token}`,
+				pending: `${publicBase}/checkout/retorno/${token}`,
+				failure: `${publicBase}/checkout/retorno/${token}`
+			},
+			auto_return: 'approved',
+			statement_descriptor: 'COMPRASLIVRE',
+			payment_methods: {
+				installments: 12,
+				excluded_payment_types: [{ id: 'ticket' }, { id: 'atm' }, { id: 'bank_transfer' }],
+				excluded_payment_methods: [{ id: 'pix' }]
+			}
+		};
+
+		if (customerName) {
+			const parts = customerName.split(' ').filter(Boolean);
+			preferenceBody.payer.name = parts[0];
+			if (parts.length > 1) preferenceBody.payer.surname = parts.slice(1).join(' ');
+		}
+		if (cpf && (cpf.length === 11 || cpf.length === 14)) {
+			preferenceBody.payer.identification = {
+				type: cpf.length === 14 ? 'CNPJ' : 'CPF',
+				number: cpf
+			};
+		}
+
+		console.log('Criando preferência de Checkout Pro (cartão)...', { description: row.description, amount });
+		const result = await preference.create({ body: preferenceBody });
+		const data = result || {};
+		const preferenceId = data.id || (data.body && data.body.id) || null;
+		const initPoint = String(accessToken).startsWith('TEST-')
+			? (data.sandbox_init_point || data.init_point)
+			: (data.init_point || data.sandbox_init_point);
+
+		if (!initPoint) throw new Error('Mercado Pago não retornou o link de pagamento.');
+
+		if (preferenceId) {
+			await pool.query(`UPDATE payments SET preference_id = $1 WHERE access_token = $2`, [String(preferenceId), token]);
+		}
+
+		return res.json({ success: true, init_point: initPoint, preference_id: preferenceId });
+	} catch (err) {
+		console.error('Erro ao criar preferência no checkout:', err.message || err);
+		if (err.response && err.response.data) {
+			console.dir(err.response.data, { depth: null });
+		} else if (err.cause) {
+			console.dir(err.cause, { depth: null });
+		}
+		return res.status(500).json({ error: err.message || 'Não foi possível iniciar o pagamento com cartão.' });
+	}
+});
+
+// GET /checkout/retorno/:token - retorno do Checkout Pro (cartão)
+app.get('/checkout/retorno/:token', async (req, res) => {
+	const { token } = req.params;
+	let status = String(req.query.status || req.query.collection_status || 'pending').toLowerCase();
+	const paymentId = req.query.payment_id || req.query.collection_id || '';
+
+	try {
+		const { rows } = await pool.query(`SELECT * FROM payments WHERE access_token = $1`, [token]);
+		const row = rows[0];
+		if (!row) return res.status(404).send('Pedido não encontrado');
+		if (row.status === 'paid') return res.redirect(`/acesso/${token}`);
+
+		// Reconciliação direta com o Mercado Pago (fallback caso o webhook atrase)
+		if (paymentId) {
+			try {
+				const paymentClient = getPaymentInstance(req.store && req.store.mp_access_token);
+				const details = await paymentClient.get({ id: String(paymentId) });
+				const d = (details && details.body) ? details.body : details;
+				const extRef = d && d.external_reference;
+				const mpStatus = (d && d.status) || status;
+				status = String(mpStatus).toLowerCase();
+
+				if (extRef === token) {
+					// Não marca como pago aqui: handlePaymentApproved precisa ver o status anterior
+					// para liberar o acesso e disparar o e-mail uma única vez.
+					await pool.query(
+						`UPDATE payments SET payment_id = $1, payment_method = 'card',
+						 status = CASE WHEN $2::text IN ('approved', 'paid') THEN status ELSE $2::text END
+						 WHERE access_token = $3`,
+						[String(paymentId), status, token]
+					);
+					if (status === 'approved' || status === 'paid') {
+						await handlePaymentApproved(String(paymentId));
+					}
+				}
+			} catch (e) {
+				console.error('Erro ao reconciliar pagamento no retorno:', e.message || e);
+			}
+		}
+
+		const { rows: updated } = await pool.query(`SELECT status FROM payments WHERE access_token = $1`, [token]);
+		if (updated[0] && updated[0].status === 'paid') return res.redirect(`/acesso/${token}`);
+
+		return res.render('checkout_return', { token, status, hidePromoGift: true });
+	} catch (err) {
+		console.error('Erro no retorno do checkout:', err);
+		return res.status(500).send('Erro ao verificar o pagamento.');
+	}
+});
+
+// GET /status-token/:token - status do pedido (usado pelo checkout e pela página de retorno)
+app.get('/status-token/:token', async (req, res) => {
+	try {
+		const { rows } = await pool.query(
+			`SELECT status, payment_id FROM payments WHERE access_token = $1`,
+			[req.params.token]
+		);
+		const row = rows[0];
+		if (!row) return res.status(404).json({ error: 'Pedido não encontrado' });
+		return res.json({ status: row.status, payment_id: row.payment_id });
+	} catch (err) {
+		return res.status(500).json({ error: 'Erro ao consultar status.' });
 	}
 });
 
@@ -1883,9 +2152,9 @@ app.post('/checkout', async (req, res) => {
 			payer: payerPayload
 		};
 
-		// Se tiver BASE_URL_PUBLICA, define notification_url
-		if (process.env.BASE_URL_PUBLICA) {
-			requestBody.notification_url = `${process.env.BASE_URL_PUBLICA.replace(/\/$/, '')}/webhook/mercadopago`;
+		// Se tiver uma base pública, define notification_url
+		if (getPublicBase(req)) {
+			requestBody.notification_url = `${getPublicBase(req)}/webhook/mercadopago`;
 		}
 
 		const paymentClient = getPaymentInstance(req.store.mp_access_token);
@@ -1948,8 +2217,14 @@ app.post('/webhook/mercadopago', async (req, res) => {
 			id = req.query.id || req.query['data.id'];
 		}
 
-		if ((topic === 'payment' || topic === 'payments') && id) {
-			const { rows: paymentRows } = await pool.query('SELECT store_slug FROM payments WHERE payment_id = $1', [id.toString()]);
+		const isPaymentTopic = topic === 'payment' || topic === 'payments' || topic === 'transaction';
+		if (isPaymentTopic && id) {
+			const paymentId = String(id);
+			let paymentRows = (await pool.query(
+				'SELECT access_token, store_slug, status FROM payments WHERE payment_id = $1',
+				[paymentId]
+			)).rows;
+
 			let token = process.env.MP_ACCESS_TOKEN;
 			if (paymentRows.length > 0 && paymentRows[0].store_slug) {
 				const { rows: storeRows } = await pool.query('SELECT mp_access_token FROM stores WHERE slug = $1', [paymentRows[0].store_slug]);
@@ -1957,12 +2232,36 @@ app.post('/webhook/mercadopago', async (req, res) => {
 					token = storeRows[0].mp_access_token;
 				}
 			}
-			const paymentClient = getPaymentInstance(token);
-			const details = await paymentClient.get({ id: id.toString() });
-			const status = (details && details.status) || (details.body && details.body.status);
 
-			if (status === 'approved') {
-				await handlePaymentApproved(id.toString());
+			const paymentClient = getPaymentInstance(token);
+			const details = await paymentClient.get({ id: paymentId });
+			const detail = (details && details.body) ? details.body : details;
+			const status = (detail && detail.status) || '';
+			const externalReference = detail && detail.external_reference;
+			const methodId = (detail && detail.payment_method_id) || '';
+
+			// Checkout Pro: o pagamento chega sem vínculo local; vinculamos pelo external_reference
+			if (paymentRows.length === 0 && externalReference) {
+				const { rows: refRows } = await pool.query(
+					'SELECT access_token FROM payments WHERE access_token = $1',
+					[externalReference]
+				);
+				if (refRows.length > 0) {
+					await pool.query(
+						`UPDATE payments SET payment_id = $1, payment_method = $2 WHERE access_token = $3`,
+						[paymentId, methodId === 'pix' ? 'pix' : 'card', externalReference]
+					);
+					paymentRows = [{ access_token: externalReference }];
+				}
+			}
+
+			if (status === 'approved' && paymentRows.length > 0) {
+				await handlePaymentApproved(paymentId);
+			} else if (['rejected', 'cancelled', 'canceled', 'refunded', 'charged_back'].includes(status) && paymentRows.length > 0) {
+				await pool.query(
+					`UPDATE payments SET status = $1 WHERE payment_id = $2`,
+					[status === 'canceled' ? 'cancelled' : status, paymentId]
+				);
 			}
 		}
 

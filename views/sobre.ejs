@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sobre nós | <%= (locals.store && store.name) ? store.name : 'Compras Livre Tec' %></title>
+    <meta name="description" content="Conheça a Compras Livre Tec: especialistas em softwares originais com instalação acompanhada, entrega imediata e suporte humano via WhatsApp.">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Outfit', 'sans-serif'] },
+                    colors: {
+                        brand: { 50: '#f5f8ff', 100: '#ebf1ff', 200: '#d6e3ff', 500: '#2563eb', 600: '#1d4ed8', 700: '#1e40af' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #f8fafc; }
+        .about-img { transition: transform .4s ease; }
+        .about-img:hover { transform: scale(1.03); }
+    </style>
+</head>
+
+<body class="font-sans text-slate-800 antialiased selection:bg-brand-100 selection:text-brand-700">
+
+    <%- include('partials/nav') %>
+
+    <main class="pb-4">
+
+        <!-- ================= HERO ================= -->
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5">
+            <div class="relative overflow-hidden rounded-3xl bg-slate-900 text-white px-6 py-10 sm:px-12 sm:py-16">
+                <div class="absolute inset-0 bg-gradient-to-br from-slate-900 via-slate-900 to-blue-950"></div>
+                <div class="absolute -right-24 -top-28 w-72 h-72 sm:w-96 sm:h-96 bg-blue-500/25 rounded-full blur-3xl pointer-events-none"></div>
+                <div class="relative z-10 max-w-3xl">
+                    <span class="inline-flex items-center gap-2 bg-white/10 border border-white/15 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider text-slate-200 mb-4">
+                        <i class="fas fa-store text-emerald-400"></i> Sobre nós
+                    </span>
+                    <h1 class="text-3xl sm:text-4xl lg:text-5xl font-black leading-tight mb-4">
+                        Tecnologia acessível, com gente de verdade cuidando de cada instalação
+                    </h1>
+                    <p class="text-sm sm:text-base text-slate-300 max-w-2xl">
+                        A Compras Livre Tec nasceu para descomplicar o acesso a softwares profissionais. Unimos licenças originais,
+                        entrega imediata por e-mail e atendimento humano via WhatsApp — do primeiro contato até o programa funcionando
+                        no seu computador.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= NÚMEROS ================= -->
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6">
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="bg-white border border-slate-100 rounded-2xl px-4 py-4 text-center">
+                    <p class="text-2xl font-black text-brand-600">10 mil+</p>
+                    <p class="text-[11px] text-slate-500 font-medium mt-0.5">clientes atendidos</p>
+                </div>
+                <div class="bg-white border border-slate-100 rounded-2xl px-4 py-4 text-center">
+                    <p class="text-2xl font-black text-brand-600">4.9/5</p>
+                    <p class="text-[11px] text-slate-500 font-medium mt-0.5">avaliação média</p>
+                </div>
+                <div class="bg-white border border-slate-100 rounded-2xl px-4 py-4 text-center">
+                    <p class="text-2xl font-black text-brand-600">Imediata</p>
+                    <p class="text-[11px] text-slate-500 font-medium mt-0.5">entrega por e-mail</p>
+                </div>
+                <div class="bg-white border border-slate-100 rounded-2xl px-4 py-4 text-center">
+                    <p class="text-2xl font-black text-brand-600">100%</p>
+                    <p class="text-[11px] text-slate-500 font-medium mt-0.5">suporte humano</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= HISTÓRIA ================= -->
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12">
+            <div class="grid md:grid-cols-2 gap-8 items-center">
+                <div class="order-2 md:order-1">
+                    <h2 class="text-2xl sm:text-3xl font-black text-slate-900 mb-4">Nossa história</h2>
+                    <div class="space-y-3 text-sm sm:text-base text-slate-600 leading-relaxed">
+                        <p>
+                            Começamos atendendo amigos e pequenos escritórios que precisavam de softwares como Office, CorelDRAW e
+                            Adobe, mas não sabiam onde comprar com segurança nem como instalar corretamente.
+                        </p>
+                        <p>
+                            Com o tempo, transformamos esse trabalho em uma loja online completa: catálogo organizado, pagamento
+                            seguro via Pix ou cartão e uma equipe que acompanha a instalação remotamente, paciente e sem pressa.
+                        </p>
+                        <p>
+                            Hoje somos referência em atendimento para profissionais de engenharia, arquitetura, design, escritórios
+                            e estudantes em todo o Brasil — sempre com a mesma proposta: preço justo, licença original e suporte
+                            que resolve.
+                        </p>
+                    </div>
+                </div>
+                <div class="order-1 md:order-2">
+                    <div class="rounded-3xl overflow-hidden shadow-xl shadow-slate-900/10 bg-white border border-slate-100">
+                        <img src="/images/empresa/cenario (1).jpg" alt="Equipe Compras Livre Tec" class="w-full h-64 sm:h-80 object-cover about-img">
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= VALORES ================= -->
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-14">
+            <div class="text-center mb-7">
+                <h2 class="text-2xl sm:text-3xl font-black text-slate-900">No que acreditamos</h2>
+                <p class="text-xs sm:text-sm text-slate-500 mt-1">Princípios que guiam cada atendimento e cada licença vendida.</p>
+            </div>
+
+            <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white border border-slate-100 rounded-2xl p-5">
+                    <span class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg mb-4"><i class="fas fa-handshake"></i></span>
+                    <h3 class="font-bold text-sm text-slate-800 mb-1">Atendimento humano</h3>
+                    <p class="text-xs text-slate-500 leading-relaxed">Você fala com uma pessoa de verdade, que entende do assunto e acompanha o processo até o fim.</p>
+                </div>
+                <div class="bg-white border border-slate-100 rounded-2xl p-5">
+                    <span class="w-11 h-11 rounded-xl bg-blue-50 text-brand-600 flex items-center justify-center text-lg mb-4"><i class="fas fa-certificate"></i></span>
+                    <h3 class="font-bold text-sm text-slate-800 mb-1">Licenças originais</h3>
+                    <p class="text-xs text-slate-500 leading-relaxed">Trabalhamos apenas com ativações válidas, com nota e garantia de funcionamento.</p>
+                </div>
+                <div class="bg-white border border-slate-100 rounded-2xl p-5">
+                    <span class="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg mb-4"><i class="fas fa-bolt"></i></span>
+                    <h3 class="font-bold text-sm text-slate-800 mb-1">Entrega imediata</h3>
+                    <p class="text-xs text-slate-500 leading-relaxed">Pagou, recebeu. As instruções de acesso chegam no seu e-mail em poucos minutos.</p>
+                </div>
+                <div class="bg-white border border-slate-100 rounded-2xl p-5">
+                    <span class="w-11 h-11 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-lg mb-4"><i class="fas fa-shield-halved"></i></span>
+                    <h3 class="font-bold text-sm text-slate-800 mb-1">Compra segura</h3>
+                    <p class="text-xs text-slate-500 leading-relaxed">Pagamento processado pelo Mercado Pago, em ambiente criptografado e com antifraude.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= COMO FUNCIONA ================= -->
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-14">
+            <div class="bg-white border border-slate-100 rounded-3xl p-6 sm:p-10">
+                <div class="grid lg:grid-cols-3 gap-8 items-start">
+                    <div class="lg:col-span-1">
+                        <h2 class="text-2xl sm:text-3xl font-black text-slate-900 mb-3">Como funciona</h2>
+                        <p class="text-sm text-slate-500 leading-relaxed mb-5">
+                            Simples do começo ao fim. Se preferir, nossa equipe faz a instalação junto com você pelo WhatsApp.
+                        </p>
+                        <a href="https://wa.me/5581985315669?text=Ol%C3%A1%2C%20quero%20saber%20mais%20sobre%20a%20Compras%20Livre%20Tec."
+                           target="_blank"
+                           class="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 px-5 rounded-xl text-sm transition shadow-sm">
+                            <i class="fab fa-whatsapp text-base"></i> Falar com a equipe
+                        </a>
+                    </div>
+
+                    <div class="lg:col-span-2 grid sm:grid-cols-3 gap-4">
+                        <div class="rounded-2xl bg-slate-50 border border-slate-100 p-4">
+                            <span class="w-8 h-8 rounded-full bg-brand-500 text-white text-xs font-black flex items-center justify-center mb-3">1</span>
+                            <h3 class="font-bold text-sm text-slate-800 mb-1">Escolha o software</h3>
+                            <p class="text-xs text-slate-500 leading-relaxed">Use a busca ou navegue por categoria para encontrar a versão certa.</p>
+                        </div>
+                        <div class="rounded-2xl bg-slate-50 border border-slate-100 p-4">
+                            <span class="w-8 h-8 rounded-full bg-brand-500 text-white text-xs font-black flex items-center justify-center mb-3">2</span>
+                            <h3 class="font-bold text-sm text-slate-800 mb-1">Pague com segurança</h3>
+                            <p class="text-xs text-slate-500 leading-relaxed">Pix com desconto ou cartão em até 12x, processado pelo Mercado Pago.</p>
+                        </div>
+                        <div class="rounded-2xl bg-slate-50 border border-slate-100 p-4">
+                            <span class="w-8 h-8 rounded-full bg-brand-500 text-white text-xs font-black flex items-center justify-center mb-3">3</span>
+                            <h3 class="font-bold text-sm text-slate-800 mb-1">Receba e instale</h3>
+                            <p class="text-xs text-slate-500 leading-relaxed">Acesso liberado na hora e suporte remoto incluído se precisar.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= GALERIA / CTA ================= -->
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-14">
+            <div class="grid sm:grid-cols-2 gap-4">
+                <div class="rounded-3xl overflow-hidden border border-slate-100 bg-white">
+                    <img src="/images/empresa/cenario (2).jpg" alt="Atendimento Compras Livre Tec" class="w-full h-52 sm:h-64 object-cover about-img">
+                </div>
+                <div class="rounded-3xl overflow-hidden border border-slate-100 bg-white">
+                    <img src="/images/empresa/cenario (3).jpg" alt="Instalação remota de software" class="w-full h-52 sm:h-64 object-cover about-img">
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= CTA FINAL ================= -->
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-14">
+            <div class="relative overflow-hidden rounded-3xl bg-slate-900 px-6 py-10 sm:px-12 sm:py-14 text-white">
+                <div class="absolute -right-16 -top-16 w-64 h-64 bg-emerald-500/15 rounded-full blur-3xl"></div>
+                <div class="relative grid md:grid-cols-3 gap-6 items-center">
+                    <div class="md:col-span-2">
+                        <h2 class="text-2xl sm:text-3xl font-black leading-tight mb-2">Pronto para resolver seu software hoje?</h2>
+                        <p class="text-slate-300 text-sm sm:text-base max-w-xl">
+                            Confira o catálogo completo ou fale com um especialista. Indicamos a versão ideal para o seu computador
+                            e acompanhamos a instalação.
+                        </p>
+                    </div>
+                    <div class="flex flex-col sm:flex-row md:flex-col lg:flex-row gap-3 md:justify-end">
+                        <a href="/produtos" class="inline-flex items-center justify-center gap-2 bg-white text-slate-900 font-black py-3.5 px-6 rounded-2xl text-sm transition hover:bg-slate-100">
+                            <i class="fas fa-th-large"></i> Ver produtos
+                        </a>
+                        <a href="https://wa.me/5581985315669" target="_blank" class="inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-3.5 px-6 rounded-2xl text-sm transition">
+                            <i class="fab fa-whatsapp text-lg"></i> WhatsApp
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <%- include('partials/footer') %>
+</body>
+
+</html>

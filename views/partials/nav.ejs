@@ -23,72 +23,71 @@
     const sysVal = (typeof filters !== 'undefined' && filters.system) ? filters.system : '';
 %>
 
+<style>
+    /* Espaço para a barra de navegação inferior no mobile */
+    @media (max-width: 767px) {
+        body { padding-bottom: 64px; }
+    }
+
+    .bottom-nav-item {
+        color: #94a3b8;
+        transition: color .2s ease;
+    }
+
+    .bottom-nav-item.is-active,
+    .bottom-nav-item:hover {
+        color: #2563eb;
+    }
+</style>
+
 <header class="w-full font-sans">
-    <!-- Faixa Superior de Informações (Top-bar) -->
-    <div class="bg-slate-900 text-slate-300 py-2.5 border-b border-slate-800 text-[10px] sm:text-xs font-medium">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between items-center gap-4 py-1.5">
-            <div class="flex flex-wrap justify-center md:justify-start gap-6 sm:gap-8">
-                <span class="flex items-start gap-2 text-left">
-                    <i class="far fa-paper-plane text-sky-400 mt-0.5 text-sm"></i>
-                    <span class="flex flex-col">
-                        <strong class="text-white text-xs font-bold leading-tight">Entrega imediata</strong>
-                        <span class="text-slate-400 font-normal text-[10px] leading-tight">Receba na hora por e-mail</span>
-                    </span>
+    <!-- Faixa Superior Fina (Top-bar) -->
+    <div class="bg-slate-900 text-slate-300 text-[11px] font-medium border-b border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-9 flex items-center justify-between gap-4">
+
+            <!-- Esquerda (desktop) -->
+            <div class="hidden md:flex items-center gap-4 shrink-0">
+                <a href="/sobre" class="hover:text-white transition-colors">Sobre</a>
+                <span class="text-slate-700">|</span>
+                <a href="/produtos" class="hover:text-white transition-colors">Produtos</a>
+            </div>
+
+            <!-- Centro -->
+            <div class="flex-1 md:flex-none flex items-center justify-center gap-4 sm:gap-6 whitespace-nowrap">
+                <a href="https://wa.me/5581985315669" target="_blank"
+                    class="flex items-center gap-1.5 hover:text-white transition-colors">
+                    <i class="fab fa-whatsapp text-emerald-400 text-[13px]"></i>
+                    <span>+55 81 98531-5669</span>
+                </a>
+                <span class="hidden md:flex items-center gap-1.5">
+                    <i class="fas fa-rocket text-sky-400 text-[11px]"></i> Entrega imediata
                 </span>
-                <span class="hidden sm:inline-block text-slate-800 self-center">|</span>
-                <span class="flex items-start gap-2 text-left">
-                    <i class="far fa-check-circle text-sky-400 mt-0.5 text-sm"></i>
-                    <span class="flex flex-col">
-                        <strong class="text-white text-xs font-bold leading-tight">Licenças 100% originais</strong>
-                        <span class="text-slate-400 font-normal text-[10px] leading-tight">Software original e garantido</span>
-                    </span>
-                </span>
-                <span class="hidden sm:inline-block text-slate-800 self-center">|</span>
-                <span class="flex items-start gap-2 text-left">
-                    <i class="fas fa-headset text-sky-400 mt-0.5 text-sm"></i>
-                    <span class="flex flex-col">
-                        <strong class="text-white text-xs font-bold leading-tight">Suporte especializado</strong>
-                        <span class="text-slate-400 font-normal text-[10px] leading-tight">Atendimento via WhatsApp</span>
-                    </span>
+                <span class="flex items-center gap-1.5">
+                    <i class="fas fa-lock text-blue-400 text-[11px]"></i> Pagamento Seguro
                 </span>
             </div>
-            
-            <!-- User face rating group -->
-            <div class="flex items-center gap-2.5">
-                <div class="flex -space-x-2 overflow-hidden">
-                    <img class="inline-block h-7 w-7 rounded-full ring-2 ring-slate-900 object-cover" src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=64&h=64&q=80" alt="Cliente">
-                    <img class="inline-block h-7 w-7 rounded-full ring-2 ring-slate-900 object-cover" src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=64&h=64&q=80" alt="Cliente">
-                    <img class="inline-block h-7 w-7 rounded-full ring-2 ring-slate-900 object-cover" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=64&h=64&q=80" alt="Cliente">
-                </div>
-                <div class="flex flex-col text-left leading-none">
-                    <span class="text-[9px] text-slate-400 font-bold mb-0.5">Avaliações dos clientes</span>
-                    <div class="flex items-center gap-1">
-                        <strong class="text-white text-xs font-black">4.9</strong>
-                        <div class="flex gap-0.5 text-amber-400 font-bold">
-                            <i class="fas fa-star text-[8px]"></i>
-                            <i class="fas fa-star text-[8px]"></i>
-                            <i class="fas fa-star text-[8px]"></i>
-                            <i class="fas fa-star text-[8px]"></i>
-                            <i class="fas fa-star text-[8px]"></i>
-                        </div>
-                    </div>
-                </div>
+
+            <!-- Direita (desktop) -->
+            <div class="hidden md:flex items-center gap-1.5 shrink-0">
+                <a href="/minhas-compras" class="flex items-center gap-1.5 hover:text-white transition-colors">
+                    <i class="far fa-user text-[11px]"></i> Minhas compras
+                </a>
             </div>
         </div>
     </div>
 
     <!-- Menu Principal -->
-    <div class="bg-white border-b border-slate-100 shadow-sm sticky top-0 z-40">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
+    <div id="site-main-header" class="bg-white border-b border-slate-100 shadow-sm sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-1.5 md:py-3 flex items-center gap-3 md:gap-6">
 
             <!-- Logo -->
             <div class="flex items-center flex-shrink-0">
                 <% if (locals.store && store.logo_url) { %>
                     <a href="/"><img src="<%= store.logo_url %>" alt="<%= store.name %>"
-                            class="h-10 object-contain"></a>
+                            class="h-9 md:h-11 object-contain"></a>
                     <% } else { %>
                         <a href="/"><img src="/images/LogoHeader.png" alt="Compras Livre Tec"
-                                class="h-10 object-contain"
+                                class="h-9 md:h-11 object-contain"
                                 onerror="this.style.display='none'; document.getElementById('logo-fallback-text').style.display='block';"></a>
                         <a href="/" id="logo-fallback-text"
                             class="logo-text font-black text-xl text-slate-900 tracking-tight" style="display:none;">
@@ -99,7 +98,7 @@
             </div>
 
             <!-- Busca Central -->
-            <form action="/produtos" method="GET" class="hidden sm:flex items-center w-full max-w-xs md:max-w-sm m-0">
+            <form action="/produtos" method="GET" class="flex-1 min-w-0 md:max-w-md m-0">
                 <% if (catVal) { %>
                     <input type="hidden" name="category" value="<%= catVal %>">
                 <% } %>
@@ -107,121 +106,117 @@
                     <input type="hidden" name="system" value="<%= sysVal %>">
                 <% } %>
                 <div class="relative w-full">
-                    <input type="text" name="q" placeholder="Buscar por software..." value="<%= searchVal %>" class="w-full pl-4 pr-10 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-xs transition font-semibold" style="border: 2px solid #2563eb;">
-                    <button type="submit" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-blue-600 transition">
-                        <i class="fas fa-search text-xs"></i>
+                    <input type="text" name="q" placeholder="Buscar por software..." value="<%= searchVal %>"
+                        class="w-full pl-4 pr-10 py-2.5 md:py-2.5 border-2 border-blue-600 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 text-xs md:text-sm font-semibold text-slate-700 placeholder:text-slate-400 transition">
+                    <button type="submit"
+                        class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-blue-600 transition">
+                        <i class="fas fa-search text-xs md:text-sm"></i>
                     </button>
                 </div>
             </form>
 
             <!-- Links de Navegação (Desktop) -->
-            <nav class="hidden md:flex items-center gap-8">
-                <a href="/"
-                    class="text-sm font-semibold text-slate-600 hover:text-slate-900 transition-colors">Início</a>
+            <nav class="hidden lg:flex items-center gap-7 shrink-0">
+                <a href="/" class="text-sm font-semibold text-slate-600 hover:text-slate-900 transition-colors">Início</a>
                 <a href="/produtos"
                     class="text-sm font-semibold text-slate-600 hover:text-slate-900 transition-colors">Produtos</a>
-                <a href="https://wa.me/5581985315669" target="_blank"
-                    class="text-sm font-semibold text-slate-600 hover:text-slate-900 transition-colors">Suporte</a>
+                <a href="/sobre" class="text-sm font-semibold text-slate-600 hover:text-slate-900 transition-colors">Sobre nós</a>
             </nav>
 
-            <!-- Ações Direitas (Favoritos, WhatsApp e Hamburger) -->
-            <div class="flex items-center gap-4 sm:gap-6">
-                <!-- Favoritos -->
+            <!-- Ações Direitas (Favoritos e WhatsApp) -->
+            <div class="hidden md:flex items-center gap-4 shrink-0">
                 <a href="/produtos?show_favorites=true" id="favorites-nav-btn"
-                    class="hidden md:flex items-center gap-2 text-sm font-semibold text-slate-700 hover:text-rose-600 transition-colors group">
+                    class="hidden lg:flex items-center gap-2 text-sm font-semibold text-slate-700 hover:text-rose-600 transition-colors group">
                     <i class="far fa-heart text-base text-slate-400 group-hover:text-rose-500 transition-colors"></i>
                     <span>Favoritos (<span id="favorites-nav-count">0</span>)</span>
                 </a>
 
-                <!-- WhatsApp -->
+                <!-- WhatsApp: texto até 1199px, somente ícone a partir de 1200px -->
                 <a href="https://wa.me/5581985315669" target="_blank"
-                    class="bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-2.5 px-4 rounded-xl text-xs flex items-center gap-1.5 transition-all duration-200 shadow-sm shadow-emerald-500/10 hover:shadow-emerald-500/20">
-                    <i class="fab fa-whatsapp text-sm"></i>
-                    <span class="hidden lg:inline-block">Falar Conosco</span>
+                    class="hidden min-[1000px]:flex bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-2.5 px-4 rounded-xl text-xs items-center gap-2 transition-all duration-200 shadow-sm shadow-emerald-500/10 hover:shadow-emerald-500/20">
+                    <i class="fab fa-whatsapp text-base"></i>
+                    <span class="min-[1200px]:hidden">Falar Conosco</span>
                 </a>
-
-                <!-- Hamburger Button (Mobile) -->
-                <button id="mobile-menu-btn" class="md:hidden p-2 text-slate-600 hover:text-slate-900 focus:outline-none">
-                    <i class="fas fa-bars text-xl"></i>
-                </button>
             </div>
 
-        </div>
-
-        <!-- Menu Mobile Recolhível -->
-        <div id="mobile-menu" class="hidden md:hidden border-t border-slate-100 bg-white px-4 py-4 space-y-4">
-            <!-- Busca Mobile -->
-            <form action="/produtos" method="GET" class="flex sm:hidden items-center w-full m-0 pb-2">
-                <% if (catVal) { %>
-                    <input type="hidden" name="category" value="<%= catVal %>">
-                <% } %>
-                <% if (sysVal) { %>
-                    <input type="hidden" name="system" value="<%= sysVal %>">
-                <% } %>
-                <div class="relative w-full">
-                    <input type="text" name="q" placeholder="Buscar por software..." value="<%= searchVal %>" class="w-full pl-4 pr-10 py-2.5 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-xs transition font-semibold" style="border: 2px solid #2563eb;">
-                    <button type="submit" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-blue-600 transition">
-                        <i class="fas fa-search text-xs"></i>
-                    </button>
-                </div>
-            </form>
-
-            <nav class="flex flex-col space-y-3">
-                <a href="/" class="text-sm font-semibold text-slate-600 hover:text-slate-900 py-1 transition-colors">Início</a>
-                <a href="/produtos" class="text-sm font-semibold text-slate-600 hover:text-slate-900 py-1 transition-colors">Produtos</a>
-                <a href="/produtos?show_favorites=true" class="text-sm font-semibold text-slate-600 hover:text-slate-900 py-1 transition-colors">
-                    Favoritos (<span id="favorites-mobile-count">0</span>)
-                </a>
-                <a href="https://wa.me/5581985315669" target="_blank" class="text-sm font-semibold text-slate-600 hover:text-slate-900 py-1 transition-colors">Suporte</a>
-            </nav>
         </div>
     </div>
 </header>
 
+<!-- Barra de Navegação Inferior (Mobile) -->
+<nav class="md:hidden fixed bottom-0 inset-x-0 z-50 bg-white border-t border-slate-200 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]"
+    style="padding-bottom: env(safe-area-inset-bottom);">
+    <div class="grid grid-cols-4">
+        <a href="/" data-bottom-nav="home" class="bottom-nav-item flex flex-col items-center justify-center gap-0.5 py-2">
+            <i class="fas fa-house text-[17px]"></i>
+            <span class="text-[10px] font-bold tracking-wide">INÍCIO</span>
+        </a>
+        <a href="/produtos" data-bottom-nav="products" class="bottom-nav-item flex flex-col items-center justify-center gap-0.5 py-2">
+            <i class="fas fa-layer-group text-[17px]"></i>
+            <span class="text-[10px] font-bold tracking-wide">PRODUTOS</span>
+        </a>
+        <a href="/produtos?show_favorites=true" data-bottom-nav="favorites" class="bottom-nav-item relative flex flex-col items-center justify-center gap-0.5 py-2">
+            <span class="relative">
+                <i class="far fa-heart text-[17px]"></i>
+                <span id="favorites-mobile-badge"
+                    class="absolute -top-1.5 -right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold items-center justify-center hidden">0</span>
+            </span>
+            <span class="text-[10px] font-bold tracking-wide">FAVORITOS</span>
+        </a>
+        <a href="/minhas-compras" data-bottom-nav="account" class="bottom-nav-item flex flex-col items-center justify-center gap-0.5 py-2">
+            <i class="far fa-user text-[17px]"></i>
+            <span class="text-[10px] font-bold tracking-wide">CONTA</span>
+        </a>
+    </div>
+</nav>
+
 <script>
-    // Toggle Menu Mobile
-    const mobileMenuBtn = document.getElementById('mobile-menu-btn');
-    const mobileMenu = document.getElementById('mobile-menu');
-
-    if (mobileMenuBtn && mobileMenu) {
-        mobileMenuBtn.addEventListener('click', () => {
-            const isHidden = mobileMenu.classList.contains('hidden');
-            if (isHidden) {
-                mobileMenu.classList.remove('hidden');
-                mobileMenuBtn.innerHTML = '<i class="fas fa-times text-xl"></i>';
-            } else {
-                mobileMenu.classList.add('hidden');
-                mobileMenuBtn.innerHTML = '<i class="fas fa-bars text-xl"></i>';
-            }
-        });
-    }
-
     // Atualiza o contador de favoritos no menu
     function updateNavFavoritesCount() {
         const countSpan = document.getElementById('favorites-nav-count');
-        const countMobileSpan = document.getElementById('favorites-mobile-count');
+        const badge = document.getElementById('favorites-mobile-badge');
+        let total = 0;
         try {
             const favs = JSON.parse(localStorage.getItem('favorited_products') || '[]');
-            if (countSpan) countSpan.innerText = favs.length;
-            if (countMobileSpan) countMobileSpan.innerText = favs.length;
+            total = Array.isArray(favs) ? favs.length : 0;
         } catch (e) {
-            if (countSpan) countSpan.innerText = '0';
-            if (countMobileSpan) countMobileSpan.innerText = '0';
+            total = 0;
+        }
+        if (countSpan) countSpan.innerText = total;
+        if (badge) {
+            badge.innerText = total;
+            badge.classList.toggle('hidden', total === 0);
+            badge.classList.toggle('flex', total > 0);
         }
     }
 
     // Escuta mudanças no localStorage para atualizar contador
     window.addEventListener('storage', updateNavFavoritesCount);
     document.addEventListener('DOMContentLoaded', updateNavFavoritesCount);
+    updateNavFavoritesCount();
 
-    // Intercepta e atualiza caso o favorito seja clicado e já estejamos na página /produtos
+    // Estado ativo da barra inferior
+    (function () {
+        const path = window.location.pathname.replace(/\/$/, '') || '/';
+        const params = new URLSearchParams(window.location.search);
+        let current = 'home';
+        if (path === '/produtos' || path.indexOf('/produto/') === 0) {
+            current = params.get('show_favorites') === 'true' ? 'favorites' : 'products';
+        } else if (path.indexOf('/minhas-compras') === 0) {
+            current = 'account';
+        }
+        document.querySelectorAll('[data-bottom-nav]').forEach(function (el) {
+            if (el.getAttribute('data-bottom-nav') === current) el.classList.add('is-active');
+        });
+    })();
+
+    // Favoritos: atualiza a lista sem sair de /produtos
     const favBtn = document.getElementById('favorites-nav-btn');
     if (favBtn) {
         favBtn.addEventListener('click', function (e) {
             if (window.location.pathname === '/produtos') {
                 e.preventDefault();
-                const event = new CustomEvent('filter-favorites');
-                window.dispatchEvent(event);
+                window.dispatchEvent(new CustomEvent('filter-favorites'));
             }
         });
     }

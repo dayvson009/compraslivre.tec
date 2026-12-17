@@ -643,7 +643,7 @@
         // Mantém a barra de filtros colada logo abaixo do cabeçalho fixo
         (function () {
             function syncHeaderHeight() {
-                const header = document.getElementById('site-main-header');
+                const header = document.getElementById('site-top-header') || document.getElementById('site-main-header');
                 if (header) {
                     document.documentElement.style.setProperty('--topnav-h', header.offsetHeight + 'px');
                 }

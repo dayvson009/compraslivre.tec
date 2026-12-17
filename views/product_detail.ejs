@@ -556,12 +556,51 @@
         }
 
         .pd-btn-pay-row .pd-btn-buy {
-            background: linear-gradient(135deg, #16a34a, #15803d);
-            box-shadow: 0 4px 14px rgba(22, 163, 74, 0.3);
+            background: linear-gradient(135deg, #16a34a 0%, #15803d 55%, #166534 100%);
+            box-shadow: 0 10px 26px rgba(22, 163, 74, 0.48), 0 0 0 3px rgba(22, 163, 74, 0.16);
+            padding: 20px 18px;
+            font-size: 19px;
+            font-weight: 900;
+            border: 2px solid #bbf7d0;
+            letter-spacing: 0.6px;
+            gap: 3px;
+            flex-direction: column;
+            animation: pdBuyGlow 2.4s ease-in-out infinite;
+        }
+
+        .pd-btn-main {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .pd-btn-pay-row .pd-btn-buy .pd-btn-price {
+            font-size: 14px;
+            font-weight: 800;
+            opacity: 0.96;
+            background: rgba(255, 255, 255, 0.18);
+            padding: 2px 12px;
+            border-radius: 999px;
         }
 
         .pd-btn-pay-row .pd-btn-buy:hover {
-            box-shadow: 0 6px 20px rgba(22, 163, 74, 0.4);
+            box-shadow: 0 14px 32px rgba(22, 163, 74, 0.58), 0 0 0 5px rgba(22, 163, 74, 0.22);
+            transform: translateY(-2px) scale(1.01);
+        }
+
+        .pd-btn-pay-row .pd-btn-buy i {
+            font-size: 24px;
+        }
+
+        .pd-btn-label {
+            font-weight: 900;
+            letter-spacing: 0.7px;
+        }
+
+        @keyframes pdBuyGlow {
+            0%, 100% { box-shadow: 0 10px 26px rgba(22, 163, 74, 0.48), 0 0 0 3px rgba(22, 163, 74, 0.16); }
+            50% { box-shadow: 0 12px 30px rgba(22, 163, 74, 0.6), 0 0 0 8px rgba(22, 163, 74, 0.04); }
         }
 
         .pd-btn-card {
@@ -1765,17 +1804,24 @@
                 align-items: center;
                 justify-content: center;
                 gap: 8px;
-                background: linear-gradient(135deg, #2290c5, #2d6fef);
+                background: linear-gradient(135deg, #16a34a, #15803d);
                 color: white;
-                border: none;
+                border: 2px solid #bbf7d0;
                 border-radius: 12px;
-                padding: 12px 22px;
-                font-size: 15px;
-                font-weight: 700;
+                padding: 13px 24px;
+                font-size: 16px;
+                font-weight: 900;
+                letter-spacing: 0.5px;
                 font-family: inherit;
                 cursor: pointer;
-                box-shadow: 0 4px 14px rgba(45, 111, 239, 0.35);
+                box-shadow: 0 6px 18px rgba(22, 163, 74, 0.45);
                 transition: transform 0.2s ease, box-shadow 0.2s ease;
+            }
+
+            /* Remove as bolhas flutuantes de WhatsApp e da oferta R$ 20 OFF no detalhe do produto */
+            body.pd-page .wa-floating-container,
+            body.pd-page #promo-gift-float {
+                display: none !important;
             }
 
             .pd-sticky-btn:active {
@@ -2256,8 +2302,7 @@
 
                     <div class="pd-btn-pay-row">
                         <button type="submit" class="pd-btn-buy pd-buy-submit" id="btn-comprar-trigger" onclick="setPaymentMethod('pix')">
-                            <i class="fa-brands fa-pix"></i>
-                            <span>Pagar no Pix</span>
+                            <span class="pd-btn-main"><i class="fa-brands fa-pix"></i><span class="pd-btn-label">COMPRAR AGORA</span></span>
                             <span class="pd-btn-price" id="pixBtnPrice">R$ <%= product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) %></span>
                         </button>
                         <button type="submit" class="pd-btn-card pd-buy-submit" id="btn-card-trigger" onclick="setPaymentMethod('card')">
@@ -2422,7 +2467,7 @@
             </div>
         </div>
         <button type="button" class="pd-sticky-btn" id="pd-sticky-buy-btn" onclick="submitBuyForm(event)">
-            <span>Comprar</span>
+            <span>COMPRAR AGORA</span>
             <i class="fa-solid fa-arrow-right"></i>
         </button>
     </div>

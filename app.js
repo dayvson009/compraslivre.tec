@@ -193,37 +193,73 @@ app.use((req, res, next) => {
 	next();
 });
 
-// Middleware de identificação do Tenant/Loja (cliente indicador)
+// Middleware de identificação da loja da plataforma + atribuição por link de afiliado
 app.use(async (req, res, next) => {
-	if (req.path.startsWith('/images') || req.path.startsWith('/js') || req.path.startsWith('/css') || req.path === '/favicon.svg') {
+	if (req.path.startsWith('/images') || req.path.startsWith('/js') || req.path.startsWith('/css') ||
+		req.path === '/favicon.svg' || req.path === '/favicon.png' || req.path === '/favicon.ico') {
 		return next();
 	}
 	try {
-		const host = req.headers.host || '';
-		let slug = host.split('.')[0];
-		const devSlugs = ['localhost', 'seusprogramas', '127', '0'];
-		const isDev = devSlugs.some(ds => slug.toLowerCase().includes(ds));
-
-		if (req.query && req.query.loja) {
-			slug = String(req.query.loja).trim();
-			if (req.session) req.session.referralStoreSlug = slug.toLowerCase();
-		} else if (isDev) {
-			slug = (req.session && req.session.referralStoreSlug) ? req.session.referralStoreSlug : 'compraslivre';
+		// Link de afiliado: /r/<slug> → grava o código na sessão e redireciona
+		const refPath = req.path.match(/^\/r\/([a-z0-9-]+)\/?$/i);
+		if (refPath) {
+			const slug = refPath[1].toLowerCase();
+			const { rows } = await pool.query(
+				`SELECT slug FROM stores
+				 WHERE slug = $1 AND COALESCE(is_platform, FALSE) = FALSE AND COALESCE(active, TRUE) = TRUE`,
+				[slug]
+			);
+			if (rows.length > 0 && req.session) req.session.referralStoreSlug = rows[0].slug;
+			const to = (req.query && typeof req.query.to === 'string' && req.query.to.startsWith('/')) ? req.query.to : '/';
+			if (req.session) return req.session.save(() => res.redirect(to));
+			return res.redirect(to);
 		}
 
-		const { rows } = await pool.query('SELECT * FROM stores WHERE slug = $1', [slug.toLowerCase()]);
-		let store = rows[0];
-		if (!store && req.session && req.session.referralStoreSlug) {
-			const { rows: refRows } = await pool.query('SELECT * FROM stores WHERE slug = $1', [req.session.referralStoreSlug]);
-			store = refRows[0];
+		// Compatibilidade: ?ref=<slug> ou ?loja=<slug>
+		const refQuery = (req.query && (req.query.ref || req.query.loja))
+			? String(req.query.ref || req.query.loja).trim().toLowerCase()
+			: '';
+		if (refQuery && /^[a-z0-9-]+$/.test(refQuery) && req.session) {
+			const { rows } = await pool.query(
+				`SELECT slug FROM stores
+				 WHERE slug = $1 AND COALESCE(is_platform, FALSE) = FALSE AND COALESCE(active, TRUE) = TRUE`,
+				[refQuery]
+			);
+			if (rows.length > 0) req.session.referralStoreSlug = rows[0].slug;
 		}
+
+		// Atribuição (cliente indicador) válida da sessão
+		let referralSlug = null;
+		if (req.session && req.session.referralStoreSlug) {
+			const { rows: refRows } = await pool.query(
+				`SELECT slug FROM stores
+				 WHERE slug = $1 AND COALESCE(is_platform, FALSE) = FALSE AND COALESCE(active, TRUE) = TRUE`,
+				[req.session.referralStoreSlug]
+			);
+			if (refRows.length > 0) referralSlug = refRows[0].slug;
+			else req.session.referralStoreSlug = null;
+		}
+		req.referralSlug = referralSlug;
+
+		// Loja principal (plataforma): marca, configurações e Mercado Pago do dono
+		let store = null;
+		const { rows: platformRows } = await pool.query(
+			'SELECT * FROM stores WHERE COALESCE(is_platform, FALSE) = TRUE ORDER BY id ASC LIMIT 1'
+		);
+		store = platformRows[0];
 		if (!store) {
 			const { rows: defaultRows } = await pool.query('SELECT * FROM stores WHERE slug = $1', ['compraslivre']);
 			store = defaultRows[0];
 		}
 		if (!store) {
-			const { rows: firstStoreRows } = await pool.query('SELECT * FROM stores ORDER BY id ASC LIMIT 1');
+			const { rows: firstStoreRows } = await pool.query(
+				'SELECT * FROM stores WHERE COALESCE(is_platform, FALSE) = FALSE ORDER BY id ASC LIMIT 1'
+			);
 			store = firstStoreRows[0];
+		}
+		if (!store) {
+			const { rows: anyRows } = await pool.query('SELECT * FROM stores ORDER BY id ASC LIMIT 1');
+			store = anyRows[0];
 		}
 		if (!store) {
 			return res.status(404).send('Loja (Tenant) não configurada.');
@@ -354,23 +390,22 @@ function escapeTelegram(value) {
 		.replace(/>/g, '&gt;');
 }
 
-// Base do link de indicação de um cliente (subdomínio do slug)
+// Link de afiliado do cliente (rota /r/<slug> no domínio principal, sem subdomínios)
 function getReferralUrl(req, slug) {
 	const publicBase = getPublicBase(req);
 	const envBase = String(process.env.BASE_URL_PUBLICA || '').trim().replace(/\/+$/, '');
-	const base = publicBase || envBase;
+	const base = (publicBase || envBase || '').replace(/\/+$/, '');
 	if (!base) {
 		const host = (req && req.get) ? String(req.get('host') || '').trim() : '';
-		return host ? `${req.protocol || 'http'}://${host}/?loja=${encodeURIComponent(slug)}` : `/?loja=${encodeURIComponent(slug)}`;
+		return host ? `${req.protocol || 'http'}://${host}/r/${encodeURIComponent(slug)}` : `/r/${encodeURIComponent(slug)}`;
 	}
-	try {
-		const u = new URL(base);
-		const parts = u.hostname.split('.');
-		const root = parts.length > 2 ? parts.slice(1).join('.') : u.hostname;
-		return `${u.protocol}//${slug}.${root}`;
-	} catch (e) {
-		return `${base}/?loja=${encodeURIComponent(slug)}`;
-	}
+	return `${base}/r/${encodeURIComponent(slug)}`;
+}
+
+// Código do cliente indicador (atribuição de venda/comissão) para a requisição atual
+function getAttributionSlug(req) {
+	if (req && req.referralSlug) return req.referralSlug;
+	return (req && req.store && req.store.slug) || 'compraslivre';
 }
 
 // DB Postgres
@@ -595,6 +630,40 @@ async function initSchema() {
 
 	// CPF opcional na tabela de clientes
 	await pool.query(`ALTER TABLE stores ADD COLUMN IF NOT EXISTS cpf TEXT;`);
+	await pool.query(`ALTER TABLE stores ADD COLUMN IF NOT EXISTS is_platform BOOLEAN NOT NULL DEFAULT FALSE;`);
+
+	// Migração: a antiga loja "teclivre" vira a loja da plataforma ("compraslivre").
+	// Sem subdomínios: clientes são identificados por link de afiliado (/r/<slug>).
+	await pool.query(`
+		UPDATE stores
+		SET slug = 'compraslivre',
+			name = CASE WHEN LOWER(name) IN ('teclivre', 'tec livre') THEN 'Compras Livre Tec' ELSE name END,
+			email = NULL,
+			password_hash = NULL,
+			commission_rate = 0,
+			is_platform = TRUE,
+			active = TRUE,
+			updated_at = CURRENT_TIMESTAMP
+		WHERE slug = 'teclivre'
+		  AND NOT EXISTS (SELECT 1 FROM stores WHERE slug = 'compraslivre')
+	`);
+	await pool.query(`UPDATE payments SET store_slug = 'compraslivre' WHERE store_slug = 'teclivre'`);
+	await pool.query(`UPDATE customer_logs SET store_slug = 'compraslivre' WHERE store_slug = 'teclivre'`);
+	await pool.query(`UPDATE client_commissions SET store_slug = 'compraslivre' WHERE store_slug = 'teclivre'`);
+	await pool.query(`UPDATE client_withdrawals SET store_slug = 'compraslivre' WHERE store_slug = 'teclivre'`);
+	await pool.query(`UPDATE client_favorites SET store_slug = 'compraslivre' WHERE store_slug = 'teclivre'`);
+	await pool.query(`UPDATE users SET store_slug = 'compraslivre' WHERE store_slug = 'teclivre'`);
+	await pool.query(`
+		UPDATE stores
+		SET is_platform = TRUE, email = NULL, password_hash = NULL, commission_rate = 0, active = TRUE,
+			updated_at = CURRENT_TIMESTAMP
+		WHERE slug = 'compraslivre'
+		  AND (COALESCE(is_platform, FALSE) = FALSE OR email IS NOT NULL OR password_hash IS NOT NULL OR COALESCE(commission_rate, 0) <> 0)
+	`);
+	// A loja da plataforma não é cliente: não acumula comissão/saques/favoritos
+	await pool.query(`DELETE FROM client_commissions WHERE store_slug = 'compraslivre'`);
+	await pool.query(`DELETE FROM client_withdrawals WHERE store_slug = 'compraslivre'`);
+	await pool.query(`DELETE FROM client_favorites WHERE store_slug = 'compraslivre'`);
 
 
 	// --- SEED DE DADOS INICIAIS ---
@@ -620,11 +689,11 @@ async function initSchema() {
 	if (parseInt(storeRows[0].count) === 0) {
 		console.log('Sem lojas no banco. Criando loja padrão: compraslivre');
 		await pool.query(
-			`INSERT INTO stores (slug, name, mp_access_token, resend_api_key, resend_from)
-			 VALUES ($1, $2, $3, $4, $5)`,
+			`INSERT INTO stores (slug, name, mp_access_token, resend_api_key, resend_from, is_platform, commission_rate, active)
+			 VALUES ($1, $2, $3, $4, $5, TRUE, 0, TRUE)`,
 			[
 				'compraslivre',
-				'Compras Livre',
+				'Compras Livre Tec',
 				process.env.MP_ACCESS_TOKEN || 'TEST-XXXXXXXXXX',
 				process.env.RESEND_API_KEY || '',
 				process.env.RESEND_FROM || ''
@@ -699,12 +768,12 @@ async function initSchema() {
 			NULLIF(s.email, ''),
 			(SELECT u.email FROM users u WHERE u.store_slug = s.slug ORDER BY u.id ASC LIMIT 1),
 			s.slug || '@compraslivre.tec'
-		) WHERE s.email IS NULL OR s.email = '';
+		) WHERE COALESCE(s.is_platform, FALSE) = FALSE AND (s.email IS NULL OR s.email = '');
 	`);
-	await pool.query(`UPDATE stores SET commission_rate = 20 WHERE commission_rate IS NULL;`);
+	await pool.query(`UPDATE stores SET commission_rate = 20 WHERE COALESCE(is_platform, FALSE) = FALSE AND commission_rate IS NULL;`);
 	await pool.query(`UPDATE stores SET active = TRUE WHERE active IS NULL;`);
 	const defaultClientHash = hashPassword('Mudar@123');
-	await pool.query(`UPDATE stores SET password_hash = $1 WHERE password_hash IS NULL OR password_hash = ''`, [defaultClientHash]);
+	await pool.query(`UPDATE stores SET password_hash = $1 WHERE COALESCE(is_platform, FALSE) = FALSE AND (password_hash IS NULL OR password_hash = '')`, [defaultClientHash]);
 }
 
 // Função para enviar e-mail de entrega através do Resend
@@ -1292,7 +1361,7 @@ async function getClientSummary(slug) {
 async function loadLoggedClient(req) {
 	if (!req.session || !req.session.client || !req.session.client.slug) return null;
 	const { rows } = await pool.query('SELECT * FROM stores WHERE slug = $1', [req.session.client.slug]);
-	if (rows.length === 0 || rows[0].active === false) {
+	if (rows.length === 0 || rows[0].active === false || rows[0].is_platform === true) {
 		req.session.client = null;
 		return null;
 	}
@@ -1310,6 +1379,7 @@ app.get('/admin/clientes', requireAuth, requireGlobalAdmin, async (req, res) => 
 				(SELECT COALESCE(SUM(w.amount_cents), 0) FROM client_withdrawals w WHERE w.store_slug = s.slug AND w.status IN ('pending','approved','paid'))::bigint AS reserved_cents,
 				(SELECT COUNT(*) FROM client_withdrawals w WHERE w.store_slug = s.slug AND w.status = 'pending')::int AS pending_withdrawals
 			FROM stores s
+			WHERE COALESCE(s.is_platform, FALSE) = FALSE
 			ORDER BY s.name ASC
 		`);
 		const clients = clientsRaw.map(c => ({ ...c, site_url: getReferralUrl(req, c.slug) }));
@@ -1342,7 +1412,7 @@ app.get('/admin/lojas', requireAuth, requireGlobalAdmin, (req, res) => res.redir
 app.post('/admin/clientes', requireAuth, requireGlobalAdmin, upload.single('logoFile'), async (req, res) => {
 	const { slug, name, email, phone, pix_key, commission_rate, password, logo_url, active } = req.body;
 	const cleanSlug = String(slug || '').toLowerCase().trim();
-	if (!cleanSlug || !/^[a-z0-9-]+$/.test(cleanSlug)) {
+	if (!cleanSlug || !/^[a-z0-9-]+$/.test(cleanSlug) || cleanSlug === 'compraslivre' || cleanSlug === 'teclivre') {
 		return res.redirect('/admin/clientes?error=slug');
 	}
 	if (!name || !email) {
@@ -1392,9 +1462,12 @@ app.post('/admin/clientes/editar', requireAuth, requireGlobalAdmin, upload.singl
 	}
 
 	try {
-		const { rows: currentRows } = await pool.query('SELECT * FROM stores WHERE id = $1', [id]);
+		const { rows: currentRows } = await pool.query('SELECT * FROM stores WHERE id = $1 AND COALESCE(is_platform, FALSE) = FALSE', [id]);
 		if (currentRows.length === 0) return res.redirect('/admin/clientes?error=nao-encontrado');
 		const current = currentRows[0];
+		if (cleanSlug !== current.slug && (cleanSlug === 'compraslivre' || cleanSlug === 'teclivre')) {
+			return res.redirect('/admin/clientes?error=slug');
+		}
 
 		const conflict = await pool.query('SELECT id FROM stores WHERE slug = $1 AND id <> $2', [cleanSlug, id]);
 		if (conflict.rows.length > 0) {
@@ -1456,7 +1529,7 @@ app.post('/admin/clientes/editar', requireAuth, requireGlobalAdmin, upload.singl
 
 app.post('/admin/clientes/excluir/:id', requireAuth, requireGlobalAdmin, async (req, res) => {
 	try {
-		const { rows } = await pool.query('SELECT slug, logo_url FROM stores WHERE id = $1', [req.params.id]);
+		const { rows } = await pool.query('SELECT slug, logo_url FROM stores WHERE id = $1 AND COALESCE(is_platform, FALSE) = FALSE', [req.params.id]);
 		if (rows.length === 0) return res.redirect('/admin/clientes');
 		const client = rows[0];
 		if (client.logo_url) deleteLocalFile(client.logo_url);
@@ -1474,7 +1547,7 @@ app.post('/admin/clientes/excluir/:id', requireAuth, requireGlobalAdmin, async (
 
 app.post('/admin/clientes/senha/:id', requireAuth, requireGlobalAdmin, async (req, res) => {
 	try {
-		await pool.query('UPDATE stores SET password_hash = $1 WHERE id = $2', [hashPassword('Mudar@123'), req.params.id]);
+		await pool.query('UPDATE stores SET password_hash = $1 WHERE id = $2 AND COALESCE(is_platform, FALSE) = FALSE', [hashPassword('Mudar@123'), req.params.id]);
 		res.redirect('/admin/clientes?success=senha');
 	} catch (e) {
 		console.error(e);
@@ -1484,7 +1557,7 @@ app.post('/admin/clientes/senha/:id', requireAuth, requireGlobalAdmin, async (re
 
 app.post('/admin/clientes/status/:id', requireAuth, requireGlobalAdmin, async (req, res) => {
 	try {
-		await pool.query('UPDATE stores SET active = NOT COALESCE(active, TRUE) WHERE id = $1', [req.params.id]);
+		await pool.query('UPDATE stores SET active = NOT COALESCE(active, TRUE) WHERE id = $1 AND COALESCE(is_platform, FALSE) = FALSE', [req.params.id]);
 		res.redirect('/admin/clientes?success=4');
 	} catch (e) {
 		console.error(e);
@@ -1585,7 +1658,7 @@ app.post('/cliente/login', async (req, res) => {
 	const email = req.body && req.body.email ? String(req.body.email).trim() : '';
 	const password = req.body && req.body.password ? String(req.body.password) : '';
 	try {
-		const { rows } = await pool.query('SELECT * FROM stores WHERE LOWER(email) = LOWER($1) LIMIT 1', [email]);
+		const { rows } = await pool.query('SELECT * FROM stores WHERE LOWER(email) = LOWER($1) AND COALESCE(is_platform, FALSE) = FALSE LIMIT 1', [email]);
 		const client = rows[0];
 		if (!client || client.active === false || !verifyPassword(password, client.password_hash)) {
 			return res.status(401).render('cliente_login', { error: 'E-mail ou senha inválidos.', store: req.store });
@@ -2287,7 +2360,7 @@ app.get('/produto/:id', async (req, res) => {
 		// Registrar evento 'visited' no backend garantindo que qualquer acesso seja salvo
 		const clientIp = getClientIp(req);
 		const clientDevice = (/Mobi|Android|iPhone|iPad/i.test(req.headers['user-agent'] || '') ? 'Mobile' : 'Desktop');
-		const storeSlug = (req.store && req.store.slug) || 'compraslivre';
+		const storeSlug = getAttributionSlug(req);
 
 		await pool.query(
 			`INSERT INTO customer_logs (session_id, product_id, product_name, store_slug, event_type, ip_address, device)
@@ -2358,7 +2431,7 @@ app.post('/track-event', async (req, res) => {
 		await pool.query(
 			`INSERT INTO customer_logs (session_id, product_id, product_name, store_slug, event_type, ip_address, device)
 			 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-			[sessionId, productId, productName, (req.store && req.store.slug) || 'compraslivre', eventType, clientIp, clientDevice]
+			[sessionId, productId, productName, getAttributionSlug(req), eventType, clientIp, clientDevice]
 		);
 		return res.sendStatus(200);
 	} catch (e) {
@@ -2510,7 +2583,7 @@ app.post('/buy/:id', async (req, res) => {
 		}
 		const clientDevice = (req.body && req.body.device) ? String(req.body.device).trim() : (/Mobi|Android/i.test(req.headers['user-agent'] || '') ? 'Mobile' : 'Desktop');
 
-		const storeSlug = (req.store && req.store.slug) || 'compraslivre';
+		const storeSlug = getAttributionSlug(req);
 		const sessionId = req.sessionID || 'guest';
 
 		// Garantir que o clique no botão de comprar seja sempre contabilizado no funil
@@ -3145,7 +3218,7 @@ app.post('/checkout', async (req, res) => {
 		await pool.query(
 			`INSERT INTO payments (payment_id, amount, description, target_url, access_token, status, store_slug)
 			 VALUES ($1, $2, $3, $4, $5, 'pending', $6)`,
-			[paymentId.toString(), Math.round(transactionAmount * 100), description, targetUrl, accessToken, req.store.slug]
+			[paymentId.toString(), Math.round(transactionAmount * 100), description, targetUrl, accessToken, getAttributionSlug(req)]
 		);
 
 		return res.json({

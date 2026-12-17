@@ -65,8 +65,8 @@
             <div class="bg-red-50 border border-red-200 text-red-700 px-5 py-4 rounded-xl flex items-center gap-3">
                 <i class="fas fa-exclamation-circle text-red-500 text-lg"></i>
                 <span class="text-sm font-semibold">
-                    <% if (error === 'slug') { %>Informe um subdomínio válido (apenas letras, números e hífen).
-                    <% } else if (error === 'slug-existe') { %>Já existe um cliente com esse subdomínio.
+                    <% if (error === 'slug') { %>Informe um código de afiliado válido (apenas letras, números e hífen).
+                    <% } else if (error === 'slug-existe') { %>Já existe um cliente com esse código de afiliado.
                     <% } else if (error === 'dados') { %>Preencha nome e e-mail.
                     <% } else if (error === 'nao-encontrado') { %>Cliente não encontrado.
                     <% } else { %>Não foi possível concluir a operação. <% } %>
@@ -103,7 +103,7 @@
             <div class="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-5">
                 <div>
                     <h1 class="text-2xl font-extrabold text-slate-900"><i class="fas fa-users text-tech-blue mr-2"></i> Clientes</h1>
-                    <p class="text-sm text-slate-500">Cada cliente vende pelo próprio link/subdomínio e recebe <strong>20% de comissão</strong> por venda aprovada.</p>
+                    <p class="text-sm text-slate-500">Cada cliente vende pelo próprio <strong>link de afiliado</strong> no domínio principal e recebe <strong>20% de comissão</strong> por venda aprovada.</p>
                 </div>
                 <button onclick="toggleModal('modal-client', true)" class="bg-tech-blue hover:bg-blue-700 text-white font-bold py-2.5 px-5 rounded-lg shadow transition flex items-center gap-2">
                     <i class="fas fa-user-plus"></i> Novo Cliente
@@ -116,7 +116,7 @@
                         <thead>
                             <tr class="bg-slate-50 text-slate-500 text-[10px] uppercase tracking-wider border-b">
                                 <th class="p-4 font-bold">Cliente</th>
-                                <th class="p-4 font-bold">Subdomínio / Link</th>
+                                <th class="p-4 font-bold">Link de afiliado</th>
                                 <th class="p-4 font-bold text-center">Comissão</th>
                                 <th class="p-4 font-bold text-center">Vendas</th>
                                 <th class="p-4 font-bold text-right">Total vendido</th>
@@ -212,7 +212,7 @@
                         <input type="text" name="name" required placeholder="Ex: CRTech" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-sm">
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Subdomínio (slug) *</label>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Código do afiliado (slug) *</label>
                         <input type="text" name="slug" required placeholder="Ex: crtech" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-sm font-mono">
                     </div>
                 </div>
@@ -269,7 +269,7 @@
                         <input type="text" name="name" id="edit-client-name" required class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-sm">
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Subdomínio (slug) *</label>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Código do afiliado (slug) *</label>
                         <input type="text" name="slug" id="edit-client-slug" required class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-tech-blue outline-none text-sm font-mono">
                     </div>
                 </div>
